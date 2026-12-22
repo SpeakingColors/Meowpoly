@@ -1,4 +1,4 @@
-MeowPoly, first test build. Four layer poly synth, VST3 and standalone, 102 sounds.
+MeowPoly, test build 0.2.0. Four layer poly synth, VST3 and standalone, 119 sounds, 75 filter models, FM matrix, your own waves, 8 band dynamic EQ and a rack with 60 effects.
 
 One zip: Windows installer, macOS installer, Linux packages, PDF manual and `INSTALL.txt`. Everything works offline.
 

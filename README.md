@@ -6,24 +6,26 @@ Free, open source four layer poly synth by Studio 87. VST3 and standalone for Wi
 
 **Try it in the browser:** download `docs/mockup/index.html` and open it. It runs the real engine and the real window.
 
-**Download:** see [Releases](https://github.com/SpeakingColors/MeowPoly/releases). One zip with installers, manual and install steps.
+**Download:** see [Releases](https://github.com/SpeakingColors/Meowpoly/releases). One zip with installers, manual and install steps.
 
 ## What it does
-- 4 layers. Each has 4 oscillators (Classic, Table, Shaper), noise, ring, sync and FM, 2 filters with 16 models, 4 looping envelopes, 5 LFOs, 12 mod slots, 4 processors, 6 motion lanes and 3 effects
+- 4 layers. Each has 4 oscillators (analog waves with a 7 saw supersaw, wavetables, shaper, 4 operator FM, your own waves), noise, ring, sync, a full FM matrix with ratios, 2 filters with 75 models, 4 looping envelopes, 5 LFOs, 12 mod slots, 4 processors, 6 motion lanes, 3 effects and 2 free inserts
+- Your own waves: up to 15,000 WAV files in the library, single cycles or wavetables
+- Master section: 8 band EQ with dynamics and saturation per band, spectrum and scope, a 4 band saturator, and a rack with 8 slots and 60 effects (opto, OTT, multiband compressor and limiter, multiband widener, tubes, tape, Lexicat and shimmer reverbs, delays, chorus and more)
 - Layer Rotate: every key plays the next layer
 - Physics pad: throw a ball, it moves the sound
-- Arp, 8 macros, shared reverb, EQ and limiter, undo, random sounds
-- 102 factory sounds: hard dance leads, basses, plucks, pads, keys, screeches
+- Arp, 8 macros, 28 shared reverbs, limiter, undo, random sounds
+- 119 factory sounds: hard dance leads, basses, plucks, pads, keys, screeches
 
 [Manual (PDF)](docs/MeowPoly-manual.pdf)
 
 ## How it is built
 `core/` holds the engine and the window in plain C++. The plugin (`src/`, JUCE) and the web page (`wasm/`, `web/`) run the same code, so they always match.
 
-`cmake -S . -B build && cmake --build build`. Page: `tools/build_wasm.sh && python3 tools/build_web.py`. Checks: `tests/`. On Windows add `-T ClangCL`.
+`cmake -S . -B build && cmake --build build`. Page (needs Emscripten): `tools/build_wasm.sh && python3 tools/build_web.py`. Checks: `tests/`. On Windows add `-T ClangCL`.
 
 ## Status
-Test build. Checked by machine (pluginval, aliasing, levels, save and reload), not yet by ear or in every DAW.
+Test build. Checked by machine (aliasing, levels, save and reload, every effect), not yet by ear or in every DAW.
 
 ## Licence
 Code: AGPL-3.0-or-later. Fonts: OFL. The cat head logo is Studio 87 artwork and is not part of the code licence, see [LOGO.txt](LOGO.txt). An original instrument, not affiliated with any synth maker.
