@@ -5,8 +5,9 @@ namespace purr
 {
 static const char* const SRCC[NSRC] = { "-", "E1", "E2", "E3", "E4", "L1", "L2", "L3", "L4", "L5", "VEL", "KEY", "MW", "AT", "PB", "RND", "CRD", "UNI", "LA", "LB", "LC", "LD", "PX", "PY", "PD", "PA", "M1", "M2", "M3", "M4", "M5", "M6", "M7", "M8", "P1", "P2", "P3", "P4", "ONE" };
 inline int findL (const char* id) { for (int i = 0; i < NP; ++i) if (seq (tab().d[i].id.s, id)) return i; return -1; }
-inline int findG (const char* id) { for (int i = 0; i < G_N; ++i) if (seq (tab().d[NP + i].id.s, id)) return i; return -1; }
-// "Name|Category|tokens": A: B: C: D: G: choose the target, id=value sets, >SRC,id,amount,VIA adds a mod slot, #lane=v,v,.. sets steps. Unknown words are skipped.
+inline int findG (const char* id) { for (int i = 0; i < G_N; ++i) if (seq (tab().d[NP + i].id.s, id)) return i; static const char* const old[4][2] = { { "eql", "q1g" }, { "eqm", "q4g" }, { "eqf", "q4f" }, { "eqh", "q8g" } }; for (auto& o : old) if (seq (id, o[0])) return findG (o[1]); return -1; }
+// "Name|Category|tokens": A: B: C: D: G: choose the target, id=value sets, >SRC,id,amount,VIA adds a mod slot, #lane=v,v,.. sets steps,
+// @slot=module;control=value;.. fills an effect slot (1 to 2 inserts of a layer, 1 to 8 in the rack), ~osc="name" picks one of your own waves. Unknown words are skipped.
 inline bool parse (const char* t, Patch& P)
 {
     P.init(); P.name.clr(); P.cat.clr(); while (*t && *t != '|') P.name.c (*t++); if (*t != '|') return false; ++t; while (*t && *t != '|') P.cat.c (*t++); if (*t != '|') return false; ++t; int L = 0; bool glob = false;
@@ -20,11 +21,22 @@ inline bool parse (const char* t, Patch& P)
             ++t; Str<14> w[4]; int k = 0; while (! stop (*t)) { if (*t == ',') { ++t; if (++k > 3) break; continue; } w[k].c (*t++); } int a = -1, v = 0; for (int i = 0; i < NSRC; ++i) { if (seq (SRCC[i], w[0].s)) a = i; if (seq (SRCC[i], w[3].s)) v = i; } const int d = findL (w[1].s); const char* q = w[2].s; const float am = cl (toF (q), -1, 1);
             if (a > 0 && d >= 0) for (int i = 0; i < NSLOT; ++i) { float* r = P.p + L * NP + P_MTX + i * 4; if (r[0] < .5f) { r[0] = (float) a; r[1] = (float) (d + 1); r[2] = am; r[3] = (float) v; break; } }
         }
+        else if (*t == '@')
+        {
+            ++t; const int k = *t - '1'; if (*t) ++t; if (*t == '=') ++t; Str<14> w; while (*t && *t != ';' && ! stop (*t)) w.c (*t++); int ty = 0; for (int i = 1; i <= mods().n; ++i) if (seq (modSpec (i).type, w.s)) ty = i; const bool ok = k >= 0 && k < (glob ? NRK : NINS) && ty; float* r = P.p + (glob ? GB + G_RK : L * NP + P_INS) + icl (k, 0, 7) * RN; if (ok) { r[R_TYPE] = (float) ty; r[R_ON] = 1; modDefaults (r); }
+            while (*t == ';') { ++t; Str<14> n; while (*t && *t != '=' && *t != ';' && ! stop (*t)) n.c (*t++); if (*t != '=') continue; ++t; const float v = toF (t); if (! ok) continue; if (seq (n.s, "off")) r[R_ON] = 0; else { const auto& s = modSpec (ty); for (int i = 0; i < s.np; ++i) if (seq (s.ps[i].key, n.s)) r[R_P + i] = specN (s.ps[i], v); } while (*t && *t != ';' && ! stop (*t)) ++t; }
+        }
+        else if (*t == '~') { ++t; const int k = *t - '1'; if (*t) ++t; if (*t == '=') ++t; Str<48> n; if (*t == '"') { ++t; while (*t && *t != '"') n.c (*t++); if (*t) ++t; } if (k >= 0 && k < NOSC && ! glob) P.uw[L][k] = n; }
         else if (*t == '#') { ++t; const int a = *t - '0'; if (*t) ++t; if (*t == '=') ++t; if (a >= 0 && a < NLANE) { int n = 0; while (! stop (*t) && n < NSTEP) { const char* b = t; const float v = toF (t); if (t == b) { ++t; continue; } P.st[L][a][n++] = cl (v, a ? -1.f : 0.f, 1); if (*t == ',') ++t; } if (n) P.p[L * NP + P_MLEN + a] = (float) n; } }
         else { Str<14> id; while (*t != '=' && ! stop (*t)) id.c (*t++); if (*t == '=') { ++t; const float v = toF (t); const int i = glob ? findG (id.s) : findL (id.s); if (i >= 0) { const PDef& d = tab().d[glob ? NP + i : i]; P.p[glob ? GB + i : L * NP + i] = cl (stepped (d) ? flo (v + .5f) : v, d.lo, d.hi); } } }
         while (! stop (*t)) ++t;
     }
     return true;
+}
+template <int N> inline void writeSlot (const float* r, int k, Str<N>& o)
+{
+    const int ty = rnd (r[R_TYPE]); if (! ty) return; const auto& s = modSpec (ty); float d[RN]; d[0] = r[0]; modDefaults (d); o.a (" @").i (k + 1).c ('=').a (s.type); if (r[R_ON] < .5f) o.a (";off=1");
+    for (int i = 0; i < s.np; ++i) if (fab (d[R_P + i] - r[R_P + i]) > 1e-6f) { const float v = specV (s.ps[i], r[R_P + i]); o.c (';').a (s.ps[i].key).c ('=').f (v, fab (v) < 10 ? 6 : 4); }
 }
 template <int N> inline void write (const Patch& P, Str<N>& o)
 {
@@ -32,11 +44,13 @@ template <int N> inline void write (const Patch& P, Str<N>& o)
     for (int l = 0; l < NL; ++l)
     {
         const float* q = P.p + l * NP; const bool on = q[P_LON] > .5f; bool head = false; auto h = [&] { if (! head) { o.a ("\n").c ((char) ('A' + l)).a (":"); head = true; } }; if (on) h();
-        for (int i = 0; i < NP; ++i) { const PDef& d = tab().d[i]; if (i == P_LON) continue; if (fab (q[i] - d.def) > 1e-6f * (d.hi - d.lo)) { h(); if (i >= P_MTX && i < P_PRET) { if ((i - P_MTX) % 4) { if (q[P_MTX + (i - P_MTX) / 4 * 4] > .5f) continue; } else { const float* r = q + i; const int t = rnd (r[1]); if (t < 1) continue; o.a (" >").a (SRCC[icl (rnd (r[0]), 0, NSRC - 1)]).c (',').a (tab().d[t - 1].id.s).c (',').f (r[2], 4).c (',').a (SRCC[icl (rnd (r[3]), 0, NSRC - 1)]); continue; } } else { o.c (' ').a (d.id.s).c ('='); num (d, q[i]); } } }
+        for (int i = 0; i < NPV; ++i) { const PDef& d = tab().d[i]; if (i == P_LON) continue; if (fab (q[i] - d.def) > 1e-6f * (d.hi - d.lo)) { h(); if (i >= P_MTX && i < P_PRET) { if ((i - P_MTX) % 4) { if (q[P_MTX + (i - P_MTX) / 4 * 4] > .5f) continue; } else { const float* r = q + i; const int t = rnd (r[1]); if (t < 1) continue; o.a (" >").a (SRCC[icl (rnd (r[0]), 0, NSRC - 1)]).c (',').a (tab().d[t - 1].id.s).c (',').f (r[2], 4).c (',').a (SRCC[icl (rnd (r[3]), 0, NSRC - 1)]); continue; } } else { o.c (' ').a (d.id.s).c ('='); num (d, q[i]); } } }
+        for (int i = 0; i < NINS; ++i) if (q[P_INS + i * RN] > .5f) { h(); writeSlot (q + P_INS + i * RN, i, o); }
+        for (int i = 0; i < NOSC; ++i) if (P.uw[l][i].n) { h(); o.a (" ~").i (i + 1).a ("=\"").a (P.uw[l][i].s).c ('"'); }
         for (int a = 0; a < NLANE; ++a) { bool df = false; for (int s = 0; s < NSTEP; ++s) df |= fab (P.st[l][a][s] - (a ? 0.f : 1.f)) > 1e-5f; if (df) { h(); o.a (" #").i (a).c ('='); const int n = rnd (q[P_MLEN + a]); for (int s = 0; s < n; ++s) { if (s) o.c (','); o.f (P.st[l][a][s], 3); } } }
         if (head && ! on) o.a (" lon=0");
     }
-    o.a ("\nG:"); for (int i = 0; i < G_N; ++i) { const PDef& d = tab().d[NP + i]; if (fab (P.p[GB + i] - d.def) > 1e-6f * (d.hi - d.lo)) { o.c (' ').a (d.id.s).c ('='); num (d, P.p[GB + i]); } }
+    o.a ("\nG:"); for (int i = 0; i < G_RK; ++i) { const PDef& d = tab().d[NP + i]; if (fab (P.p[GB + i] - d.def) > 1e-6f * (d.hi - d.lo)) { o.c (' ').a (d.id.s).c ('='); num (d, P.p[GB + i]); } } for (int i = 0; i < NRK; ++i) writeSlot (P.p + GB + G_RK + i * RN, i, o);
 }
 
 // shorthand: 3 oscillators on

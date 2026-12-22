@@ -22,7 +22,7 @@ struct LayerFx
     // L, R: n samples in place
     void run (float* L, float* R, int n, const float* P, float bpm)
     {
-        const float a = 1 - ex (-1.f / (.012f * sr)); const int pt = rnd (P[P_PRET]), mt = rnd (P[P_MODT]), dt = rnd (P[P_DT]);
+        const float a = 1 - ex (-1.f / (.012f * sr)); const int pt = P[P_PRET] > 7.5f ? 0 : rnd (P[P_PRET]), mt = rnd (P[P_MODT]), dt = rnd (P[P_DT]);
         float in = 0; for (int i = 0; i < n; ++i) in = mx (in, mx (fab (L[i]), fab (R[i]))); if (in > 1e-6f) quiet = 0; else if (quiet < (int) (sr * 12)) quiet += n; if (quiet >= (int) (sr * 12)) return;
         if (pt != lastPre) { lastPre = pt; fade[0] = 0; } if (mt != lastMod) { lastMod = mt; fade[1] = 0; } if (dt != lastDly) { lastDly = dt; fade[2] = 0; }
         const float tm = P[P_DSYNC] > .5f ? DIVB[divIdx (P[P_DTIME])] * 60 / bpm : .01f * ex2 (P[P_DTIME] * 7.644f); const float tgt = mn (tm * sr, (float) DN - 8), slow = 1 - ex (-1.f / (.12f * sr));

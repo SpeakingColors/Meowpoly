@@ -77,7 +77,7 @@ struct Waves
             for (int i = 0; i < n; i += len) for (int k = 0; k < h; ++k) { const float xr = re[i + k + h] * wr[k] - im[i + k + h] * wi[k], xi = re[i + k + h] * wi[k] + im[i + k + h] * wr[k]; re[i + k + h] = re[i + k] - xr; im[i + k + h] = im[i + k] - xi; re[i + k] += xr; im[i + k] += xi; }
         }
     }
-    static float rd (const float* d, int mask, float x) { const int i = (int) x; const float f = x - (float) i; const float a = d[(i - 1) & mask], b = d[i & mask], c = d[(i + 1) & mask], e = d[(i + 2) & mask]; const float c1 = .5f * (c - a), c2 = a - 2.5f * b + 2 * c - .5f * e, c3 = .5f * (e - a) + 1.5f * (b - c); return ((c3 * f + c2) * f + c1) * f + b; }
+    static inline float rd (const float* d, int mask, float x) { const int i = (int) x; const float f = x - (float) i; const float a = d[(i - 1) & mask], b = d[i & mask], c = d[(i + 1) & mask], e = d[(i + 2) & mask]; const float c1 = .5f * (c - a), c2 = a - 2.5f * b + 2 * c - .5f * e, c3 = .5f * (e - a) + 1.5f * (b - c); return ((c3 * f + c2) * f + c1) * f + b; }
     float get (int tb, float pos, float ph, int m)
     {
         const float q = cl (pos, 0, 1) * (NFR - 1); const int i = imn ((int) q, NFR - 2); const float f = q - (float) i; const int N = size (m); const float x = ph * (float) N; const float* d = at (tb, i, m);
@@ -113,6 +113,26 @@ inline float classic (int w, float p, float p2, const float* sw, float dt, float
         default: { float s = wsaw (p, dt) * 1.1f; for (int i = 0; i < 6; ++i) s += wsaw (sw[i], dt) * (.25f + .6f * shp); return s * .45f; }
     }
 }
+// ---------- four operator FM in one oscillator ----------
+struct FmAlg { u8 al; float r[4], dep[3], fb; };   // routing, ratios, strength of 2, 3 and 4, own feedback
+static const FmAlg FMA[16] = {
+    { 5, { 1, 1, 2, 1 }, { 1, .4f, .5f }, .1f }, { 2, { 1, 1, 1, 14 }, { .8f, 0, .35f }, .1f }, { 2, { 1, 3.5f, 1.01f, 2.76f }, { 1, 0, .8f }, 0 }, { 0, { 1, 1, 1, 1 }, { .9f, .5f, .5f }, .5f },
+    { 1, { 1, 1, 3, .5f }, { .9f, .5f, .8f }, .4f }, { 2, { 1, 7, 2, 11 }, { .45f, 0, .35f }, 0 }, { 4, { 1, 2, 3, 4 }, { .2f, .2f, .2f }, .5f }, { 0, { 1, .5f, 1, 2 }, { 1.1f, .8f, .7f }, .7f },
+    { 3, { 1, 1.41f, 2.76f, 5.4f }, { 0, 0, 1 }, .3f }, { 5, { 1, 2.4f, 3.9f, .5f }, { .6f, .4f, .4f }, 0 }, { 5, { 1, 2, 4, 6 }, { .9f, .35f, .2f }, 0 }, { 0, { 1, 9, 3, 1 }, { .8f, .6f, .6f }, .3f },
+    { 1, { 1, 1.5f, 1, 2 }, { 1, .7f, .5f }, .3f }, { 3, { 1, 1.005f, 2, 1 }, { 0, 0, .7f }, .2f }, { 0, { 1, 3, 5, 1 }, { 1.2f, .9f, .9f }, .9f }, { 5, { .5f, 1, .5f, 1 }, { .7f, .5f, .3f }, .2f } };
+inline float fmOsc (int k, const float* ph, float* fb, float dep, float ton, float inc)
+{   // ph: four phases, fb: two memories for the operator that feeds itself
+    const FmAlg& a = FMA[k & 15]; float top = 0; for (float r : a.r) top = mx (top, r); const float lim_ = mn (1, (a.al < 2 ? .022f : .05f) / mx (inc * top, 1e-5f)), lim = lim_ * lim_, d = dep * dep * 1.1f * lim; const float f = (a.fb * .14f + ton * ton * .3f) * lim; const float o4 = sn (ph[3] + f * .5f * (fb[0] + fb[1])); fb[1] = fb[0]; fb[0] = o4; const float m2 = a.dep[0] * d, m3 = a.dep[1] * d, m4 = a.dep[2] * d;
+    switch (a.al)
+    {
+        case 0: { const float o3 = sn (ph[2] + m4 * o4), o2 = sn (ph[1] + m3 * o3); return sn (ph[0] + m2 * o2); }                        // 4 > 3 > 2 > 1
+        case 1: { const float o3 = sn (ph[2] + m4 * o4), o2 = sn (ph[1]); return sn (ph[0] + m2 * o2 + m3 * o3); }                      // 4 > 3 > 1, 2 > 1
+        case 2: return .62f * (sn (ph[0] + m2 * sn (ph[1])) + sn (ph[2] + m4 * o4));                                                  // 2 > 1, 4 > 3
+        case 3: return .45f * (sn (ph[0] + m4 * o4) + sn (ph[1] + m4 * o4) + sn (ph[2] + m4 * o4));                                  // 4 > 1, 2, 3
+        case 4: return .42f * (sn (ph[0]) + sn (ph[1] + m2 * o4) * .8f + sn (ph[2]) * .65f + o4 * .5f * (.4f + dep));                  // side by side
+        default: return sn (ph[0] + m2 * sn (ph[1]) + m3 * sn (ph[2]) + m4 * o4);                                                      // 2, 3, 4 > 1
+    }
+}
 inline float shapef (int k, float x)
 {
     switch (k)
@@ -135,10 +155,13 @@ inline float warp (int k, float p, float a)
     }
 }
 // one cycle for the displays
-inline float preview (const float* o, float p)
+struct UTab; inline float utGet (const UTab* t, float pos, float ph, int m);
+inline float preview (const float* o, float p, const UTab* ut = nullptr)
 {
     const int ty = rnd (o[O_TYPE]), w = rnd (o[O_WAVE]); const float s = o[O_SHAPE], t = o[O_TONE];
     if (ty == 0) { float sw[6]; for (int i = 0; i < 6; ++i) sw[i] = fr (p + .13f * (float) (i + 1) + t * .1f * (float) i); return classic (imn (w, 10), p, fr (p + .18f + t * .2f), sw, .004f, s, t); }
+    if (ty == 3) { float ph[4], fb[2] {}; const float c = p * 2; for (int k = 3; k >= 0; --k) { const float d = .004f; for (int i = 0; i < 4; ++i) ph[i] = (c - d * (float) k) * FMA[w & 15].r[i]; fmOsc (w, ph, fb, s, t, .002f); } for (int i = 0; i < 4; ++i) ph[i] = c * FMA[w & 15].r[i]; return fmOsc (w, ph, fb, s, t, .002f) * 1.2f; }
+    if (ty == 4) { if (! ut) return 0; const int k = rnd (o[O_SUB]); float q = warp (k, p, t), g = 1; if (k == 7) g = lerp (1, .5f - .5f * cs (p), t); return utGet (ut, s, q, 1) * g; }
     if (ty == 1) { const int k = rnd (o[O_SUB]); float q = warp (k, p, t), g = 1; if (k == 7) g = lerp (1, .5f - .5f * cs (p), t); if (k == 3) g = 1 - p * t * .3f; return waves().get (imn (w, 23), s, q, 1) * g; }
     const float in = rnd (o[O_SUB]) ? (p < .25f ? 4 * p : p < .75f ? 2 - 4 * p : 4 * p - 4) : sn (p); return shapef (imn (w, 11), in * (.3f + s * s * 14) + (t - .5f) * 2.4f) * .9f;
 }

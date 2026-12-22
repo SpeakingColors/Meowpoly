@@ -1,16 +1,20 @@
 // MeowPoly engine: 4 layers, per voice 4 oscillators, noise, ring, 2 filters, 4 envelopes, 5 LFOs, motion lanes, 12 mod slots.
 #pragma once
 #include "tables.h"
+#include "mywaves.h"
 #include "fx.h"
+#include "rack.h"
+#include "master.h"
+#include "rack/Filters.h"
 namespace purr
 {
-enum { BLK = 16, POOL = 96, SCN = 1024 };
-struct Patch { float p[NT]; float st[NL][NLANE][NSTEP]; Str<40> name; Str<16> cat;
-    void init() { for (int i = 0; i < NT; ++i) p[i] = def (i).def; for (int l = 0; l < NL; ++l) { if (l) p[l * NP + P_LON] = 0; for (int a = 0; a < NLANE; ++a) for (int s = 0; s < NSTEP; ++s) st[l][a][s] = a == 0 ? 1.f : 0.f; } name.clr().a ("Init"); cat.clr().a ("Init"); } };
-struct Tele { float pk[2], rm[2], gr, padX, padY, env[NL][NENV], lfo[NL][NLFO], cut[NL][2], step[NL], lay[NL], bpm, load; int voices, held, rot, scopeW; float scope[SCN]; u8 keys[128]; };
+enum { BLK = 16, POOL = 96, SCN = 8192 };
+struct Patch { float p[NT]; float st[NL][NLANE][NSTEP]; Str<40> name; Str<16> cat; Str<48> uw[NL][NOSC];
+    void init() { for (int i = 0; i < NT; ++i) p[i] = def (i).def; for (int l = 0; l < NL; ++l) { if (l) p[l * NP + P_LON] = 0; for (int a = 0; a < NLANE; ++a) for (int s = 0; s < NSTEP; ++s) st[l][a][s] = a == 0 ? 1.f : 0.f; } for (auto& l : uw) for (auto& o : l) o.clr(); name.clr().a ("Init"); cat.clr().a ("Init"); } };
+struct Tele { float pk[2], rm[2], gr, padX, padY, env[NL][NENV], lfo[NL][NLFO], cut[NL][2], step[NL], lay[NL], bpm, load; int voices, held, rot, scopeW; float scope[SCN], scopeR[SCN], sgr[NRK], eqd[EQN], bsl[4]; u8 keys[128]; };
 
 struct FS { float z[6] {}; };
-struct FC { float g = 0, dg = 0, res = 0, mor = 0, drv = 1, cmp = 1; int ty = 0; bool on = false; };
+struct FC { float g = 0, dg = 0, res = 0, mor = 0, drv = 1, cmp = 1; int ty = 0; bool on = false; float hz = 1000; };
 inline float soft (float x) { const float a = fab (x); return a < 1 ? x : (x > 0 ? 1.f : -1.f) * (1 + th ((a - 1) * .5f) * 2); }
 inline float svf (FS& s, int o, float x, float g, float R, float& hp, float& bp, bool hard)
 {
@@ -65,22 +69,26 @@ struct Lfo { float ph = 0, a = 0, b = 0, t = 0; bool done = false; };
 struct Voice
 {
     bool on = false, gate = false, steal = false, first = true, mg = true; int lay = 0, key = 60, uni = 0, un = 1, card = 0; float vel = 1, age = 0, pit = 60, tgt = 60, from = 60, gt = 1, rnd = 0, upos = 0, upan = 0; u32 id = 0;
-    float p[4] {}, p2[4] {}, sw[4][6] {}, out[4] {}, pend[4] {}, dr[4] {}, drT[4] {}, nz = 0, nz2 = 0; Env e[4]; Lfo l[5]; FS f[2][2]; float fade = 1;
+    float p[4] {}, p2[4] {}, sw[4][6] {}, out[4] {}, pend[4] {}, dr[4] {}, drT[4] {}, nz = 0, nz2 = 0; Env e[4]; Lfo l[5]; FS f[2][2]; float fade = 1; float fmg[4] {}, fmx[NOSC][NOSC] {}, tg = 0, fbm[4][2] {}, opv[4] {}, pq[4] {}; int est = 9;
     float inc[4] {}, shp[4] {}, ton[4] {}, gn[6][4] {}, aL = 0, aR = 0, g[2] {}, src[NSRC] {}, prc[NPROC] {}; int mIdx = -1, mStart = 0; float mb = 0; float lane[NLANE] {}; bool tie = false; float amp = 0;
 };
 
 struct Engine
 {
-    float sr = 48000; Patch P; float S[NL][NP], G[G_N]; Voice V[POOL]; LayerFx fx[NL]; Reverb rev; Limiter lim; BQ eq[3]; Tele T; Rng rng; float hb[24]; float hist[NL][2][96] {}; float dcx[NL][2] {}, dcy[NL][2] {}; float gl[NL][2] {}, gs[NL] {}, gvol = 0;
+    RSlot rk[NRK], ins[NL][NINS], tub[NL], rvx; whisker::FxEnv env; whisker::Engine we; MasterEq meq; BandSat bsat; whisker::VFilt vfl[POOL][2]; std::atomic<const UTab*> ut[NL][NOSC] {}; float tp[NL][RN] {}, rvp[RN] {};
+    float sr = 48000; Patch P; float S[NL][NP], G[G_N]; Voice V[POOL]; LayerFx fx[NL]; Reverb rev; Limiter lim; Tele T; Rng rng; float hb[24]; float hist[NL][2][96] {}; float dcx[NL][2] {}, dcy[NL][2] {}; float gl[NL][2] {}, gs[NL] {}, gvol = 0;
     u32 idc = 0; int rotC = 0, adv[NL] {}; float lph[NL][NLFO] {}; float mw = 0, at = 0, pb = 0, mac[8] {}; double song = 0; float hostBpm = 0; bool hostPlay = false; bool ped = false; float oL[BLK], oR[BLK]; int oPos = BLK;
-    struct Key { int n; float v; bool down, sus; } keys[64]; int nk = 0; int mono[NL][32], nm[NL] {}; float px = .5f, py = .5f, pvx = 0, pvy = 0; bool pdrag = false; int arpPos = 0, arpNotes[4] { -1, -1, -1, -1 }; double arpT = 0; float arpOff = 0; bool arpRun = false; int arpDir = 1; float eqs[4] { 99 }; float loadA = 0;
+    struct Key { int n; float v; bool down, sus; } keys[64]; int nk = 0; int mono[NL][32], nm[NL] {}; float px = .5f, py = .5f, pvx = 0, pvy = 0; bool pdrag = false; int arpPos = 0, arpNotes[4] { -1, -1, -1, -1 }; double arpT = 0; float arpOff = 0; bool arpRun = false; int arpDir = 1; float loadA = 0;
 
     void init (float rate)
     {
-        tab(); waves().init(); sr = rate; memset (&T, 0, sizeof (T)); for (auto& f : fx) f.init (sr); rev.init (sr); lim.init (sr); for (auto& v : V) v = Voice(); nk = 0; for (int& x : nm) x = 0; memset (hist, 0, sizeof (hist));
+        tab(); waves().init(); sr = rate; memset (&T, 0, sizeof (T)); for (auto& f : fx) f.init (sr); env.sr = sr; env.eng = &we; meq.init (sr); bsat.init (sr); rev.init (sr); lim.init (sr); for (auto& v : V) v = Voice(); nk = 0; for (int& x : nm) x = 0; memset (hist, 0, sizeof (hist));
         float s = 0; for (int i = 0; i < 24; ++i) { const float k = (float) (2 * i + 1), w = .42f + .5f * cs (k / 96) + .08f * cs (k / 48); hb[i] = w * (i & 1 ? -1.f : 1.f) / (PI * k); s += 2 * hb[i]; } for (float& h : hb) h *= .5f / s; P.init(); sync(); oPos = BLK; }
     void sync() { for (int l = 0; l < NL; ++l) memcpy (S[l], P.p + l * NP, sizeof (float) * NP); memcpy (G, P.p + GB, sizeof (float) * G_N); for (int i = 0; i < 8; ++i) mac[i] = G[G_MAC + i]; px = G[G_PX]; py = G[G_PY]; pvx = pvy = 0; }
     void load (const Patch& q) { for (auto& v : V) if (v.on) kill (v); const float keep = P.p[GB + G_BPM]; P = q; P.p[GB + G_BPM] = keep; for (int& x : nm) x = 0; sync(); }
+    // window thread (or before audio starts): makes the effect modules the sound asks for
+    template <class F> void service (F val) { auto g = [&] (int i) { return rnd (val (i)); }; for (int i = 0; i < NRK; ++i) rk[i].want (g (GB + G_RK + i * RN), &env); const int vb = mods().back[whisker::FX_verb], tb = mods().back[whisker::FX_purrvc]; for (int l = 0; l < NL; ++l) { const bool on = g (l * NP + P_LON); for (int i = 0; i < NINS; ++i) ins[l][i].want (on ? g (l * NP + P_INS + i * RN) : 0, &env); tub[l].want (on && g (l * NP + P_PRET) > 7 ? tb : 0, &env); } rvx.want (g (GB + G_REVT) > 3 ? vb : 0, &env); }
+    void service() { service ([this] (int i) { return P.p[i]; }); }
     void set (int i, float v) { if (i >= 0 && i < NT) { P.p[i] = v; if (i == GB + G_ARPL && v < .5f) unlatch(); if (i == GB + G_ARP) { arpKill(); arpRun = false; if (v < .5f) {} else for (auto& w : V) if (w.on && w.gate) rel (w); } } }
     void kill (Voice& v) { v.steal = true; v.gate = false; }
     void rel (Voice& v) { v.gate = false; for (auto& e : v.e) e.off(); }
@@ -115,6 +123,7 @@ struct Engine
         for (int u = 0; u < un; ++u)
         {
             Voice& v = alloc(); const u32 id = ++idc; float ph[4]; for (int o = 0; o < 4; ++o) ph[o] = rng.u(); v = Voice(); v.on = v.gate = true; v.id = id; v.lay = l; v.key = n; v.vel = vel; v.uni = u; v.un = un; v.card = (int) (id % 24u); v.rnd = rn; v.mStart = start;
+            const float c0 = un > 1 ? rng.u() : 0; bool pmx = false; for (int i = 0; i < NOSC * NOSC; ++i) pmx |= q[P_FMX + i] > 1e-5f; if (pmx) for (int o = 0; o < 4; ++o) { const int ra = rnd (q[P_OSC + o * ON_ + O_RAT]); ph[o] = fr (c0 * (ra ? RATIO[ra] : 1.f)); }
             for (int o = 0; o < 4; ++o) { const float sp = q[P_OSC + o * ON_ + O_PHASE]; v.p[o] = sp < .003f ? ph[o] : fr (sp); v.p2[o] = sp < .003f ? rng.u() : fr (sp + .37f); for (float& s : v.sw[o]) s = rng.u(); v.dr[o] = rng.b(); v.drT[o] = rng.b(); }
             const float po = un > 1 ? (float) u / (float) (un - 1) * 2 - 1 : 0; v.upos = po; v.upan = un > 1 ? ((u & 1) ? po : -po) * (un == 2 ? -1.f : 1.f) : 0; if (un == 2) v.upan = po;
             v.pit = v.from = v.tgt = tg; if (last > 0 && q[P_GTIME] > .001f && (rnd (q[P_GLEG]) == 0 || any)) { v.pit = last; glide (v, tg, true); }
@@ -166,7 +175,7 @@ struct Engine
 
     void voice (Voice& v, float dt, float bpm, float* bL, float* bR, int os)
     {
-        const int L = v.lay; float q[NP]; memcpy (q, S[L], sizeof (q)); float* s = v.src; const float beats = bpm / 60 * dt;
+        const int L = v.lay; float q[NPV]; memcpy (q, S[L], sizeof (q)); const int vi = (int) (&v - V); float* s = v.src; const float beats = bpm / 60 * dt;
         const float va = S[L][P_VARI]; const u32 cs_ = (u32) rnd (S[L][P_CARD]) * 977u + (u32) v.card * 131u; auto card = [&] (int k) { return (hash01 (cs_ + (u32) k * 7919u) * 2 - 1) * va; };
         // motion lanes
         const bool mot = S[L][P_MON] > .5f;
@@ -186,7 +195,7 @@ struct Engine
             const float* r = S[L] + P_PROC + i * 4; const int k = rnd (r[0]); const float a = s[icl (rnd (r[1]), 0, NSRC - 1)], b = s[icl (rnd (r[2]), 0, NSRC - 1)], m = r[3]; float o = 0;
             switch (k) { case 1: o = a * m * 2; break; case 2: o = a + m * 2 - 1; break; case 3: { const float n = 1 + flo (m * 15); o = flo (a * n + .5f) / n; break; } case 4: { const float t = 1 - ex (-dt / (.002f + m * m * 2)); v.prc[i] += t * (a - v.prc[i]); o = v.prc[i]; break; } case 5: { const float x = fab (a); o = (a < 0 ? -1.f : 1.f) * pw (x, ex2 (m * 6 - 3)); break; } case 6: { v.prc[i] += .3f * ((b > m ? a : 0) - v.prc[i]); o = v.prc[i]; break; } case 7: o = a + b * m * 2; break; case 8: o = a * b; break; default: break; } s[S_P1 + i] = cl (o, -2, 2);
         }
-        { int dst[NSLOT]; float acc[NSLOT]; int nd = 0; for (int i = 0; i < NSLOT; ++i) { const float* r = S[L] + P_MTX + i * 4; const int a = rnd (r[0]), d = rnd (r[1]) - 1; if (! a || d < 0 || d >= NP || ! tab().d[d].mod) continue; const int via = rnd (r[3]); const float x = s[icl (a, 0, NSRC - 1)] * r[2] * (via ? s[icl (via, 0, NSRC - 1)] : 1.f); int k = 0; while (k < nd && dst[k] != d) ++k; if (k == nd) { dst[nd] = d; acc[nd++] = 0; } acc[k] += x; } for (int k = 0; k < nd; ++k) q[dst[k]] = toV (tab().d[dst[k]], toN (tab().d[dst[k]], q[dst[k]]) + acc[k]); }
+        { int dst[NSLOT]; float acc[NSLOT]; int nd = 0; for (int i = 0; i < NSLOT; ++i) { const float* r = S[L] + P_MTX + i * 4; const int a = rnd (r[0]), d = rnd (r[1]) - 1; if (! a || d < 0 || d >= NPV || ! tab().d[d].mod) continue; const int via = rnd (r[3]); const float x = s[icl (a, 0, NSRC - 1)] * r[2] * (via ? s[icl (via, 0, NSRC - 1)] : 1.f); int k = 0; while (k < nd && dst[k] != d) ++k; if (k == nd) { dst[nd] = d; acc[nd++] = 0; } acc[k] += x; } for (int k = 0; k < nd; ++k) q[dst[k]] = toV (tab().d[dst[k]], toN (tab().d[dst[k]], q[dst[k]]) + acc[k]); }
         // envelopes and LFOs
         const bool gt = v.gate && v.mg; for (int e = 0; e < NENV; ++e) { const float* E = q + P_ENV + e * EN_; const float x = v.e[e].go (E, dt * (1 + .12f * card (20 + e)), gt, e == 2); s[S_E1 + e] = x * (1 - E[E_VEL] * (1 - v.vel)); }
         for (int l = 0; l < NLFO; ++l)
@@ -200,62 +209,71 @@ struct Engine
         const float vib = q[P_LPIT] + mw * q[P_LPITW]; const float th_ = q[P_UTHK]; const float up = v.un > 1 ? (v.upos < 0 ? -1.f : 1.f) * lerp (fab (v.upos), fab (v.upos) * fab (v.upos), th_) + th_ * .12f * (hash01 (cs_ + 99) * 2 - 1) : 0;
         const float base = v.pit + pb * q[P_BEND] + flo (v.lane[1] * 24 + .5f) + s[S_E4] * q[P_E4P] * 60 + s[S_L4] * vib * 60 + G[G_TUNE] * .01f + up * q[P_UDET] * .005f * 1.f + .06f * card (1);
         const float fs = sr * (float) os, ifs = 1 / fs; const int N = BLK * os; const float iN = 1.f / (float) N; const bool fst = v.first;
+        { const int st_ = v.e[2].st; if (st_ <= 1 && v.est > 1) v.tg = 0; v.est = st_; } float mg[4], dmg[4]; for (int o = 0; o < 4; ++o) { const float* O = q + P_OSC + o * ON_; const float x = 1 - O[O_FEG] * (1 - ex (-3 * v.tg / mx (.004f, O[O_FDC]))); mg[o] = fst ? x : v.fmg[o]; dmg[o] = (x - mg[o]) * iN; v.fmg[o] = x; } v.tg += dt;
+        float fx_[4][4], dfx[4][4]; bool pm[4] {}; bool srcm[4] {}; for (int a = 0; a < 4; ++a) for (int b = 0; b < 4; ++b) { const float x = S[L][P_OSC + a * ON_ + O_ON] > .5f ? q[P_FMX + a * 4 + b] * (a == b ? .5f : 1.6f) : 0; fx_[a][b] = fst ? x : v.fmx[a][b]; dfx[a][b] = (x - fx_[a][b]) * iN; if (x > 1e-6f || fx_[a][b] > 1e-6f) { pm[b] = true; if (S[L][P_OSC + b * ON_ + O_ON] > .5f) srcm[a] = true; } v.fmx[a][b] = x; }
+        const UTab* mine[4]; for (int o = 0; o < 4; ++o) mine[o] = ut[L][o].load (std::memory_order_acquire);
         float inc[4], dinc[4], sh[4], dsh[4], tn[4], dtn[4], fm[4]; int ty[4], wv[4], sb[4], syn[4], fms[4]; bool run[4]; bool stereo = false; float g0[6][4], dg[6][4]; int used = 0;
         for (int o = 0; o < 4; ++o)
         {
             const float* O = q + P_OSC + o * ON_; run[o] = S[L][P_OSC + o * ON_ + O_ON] > .5f; v.drT[o] += .0012f * rng.b(); v.drT[o] = cl (v.drT[o] * .9998f, -1, 1); v.dr[o] += .003f * (v.drT[o] - v.dr[o]);
-            const float pt = base + O[O_OCT] * 12 + O[O_SEMI] + O[O_FINE] * .01f + q[P_DRIFT] * .1f * v.dr[o] + .03f * card (2 + o); float ni = mn (nhz (pt) * ifs, .45f); if (fst) { v.inc[o] = ni; v.shp[o] = O[O_SHAPE]; v.ton[o] = O[O_TONE]; }
+            const float pt = base + (rnd (S[L][P_OSC + o * ON_ + O_RAT]) ? 12 * lg2 (RATIO[icl (rnd (S[L][P_OSC + o * ON_ + O_RAT]), 1, 34)]) : O[O_OCT] * 12 + O[O_SEMI]) + O[O_FINE] * .01f + q[P_DRIFT] * .1f * v.dr[o] + .03f * card (2 + o); float ni = mn (nhz (pt) * ifs, .45f); if (fst) { v.inc[o] = ni; v.shp[o] = O[O_SHAPE]; v.ton[o] = O[O_TONE]; }
             const float ns = cl (O[O_SHAPE] + s[S_L5] * q[P_LSHP] * .5f + .015f * card (8 + o), 0, 1), nt = O[O_TONE]; inc[o] = v.inc[o]; dinc[o] = (ni - inc[o]) * iN; v.inc[o] = ni; sh[o] = fst ? ns : v.shp[o]; dsh[o] = (ns - sh[o]) * iN; v.shp[o] = ns; tn[o] = fst ? nt : v.ton[o]; dtn[o] = (nt - tn[o]) * iN; v.ton[o] = nt;
-            ty[o] = rnd (O[O_TYPE]); wv[o] = rnd (O[O_WAVE]); sb[o] = rnd (O[O_SUB]); syn[o] = rnd (O[O_SYNC]) - 1; if (syn[o] == o || (syn[o] >= 0 && S[L][P_OSC + syn[o] * ON_ + O_ON] < .5f)) syn[o] = -1; fms[o] = rnd (O[O_FMS]) - 1; if (fms[o] == 5) fms[o] = o; fm[o] = fms[o] < 0 ? 0 : O[O_FMA] * (fms[o] == o ? 1.2f : 9.f);
+            ty[o] = rnd (S[L][P_OSC + o * ON_ + O_TYPE]); wv[o] = rnd (S[L][P_OSC + o * ON_ + O_WAVE]); if (fst && ty[o] == 3) for (int k = 0; k < 4; ++k) v.sw[o][k] = fr (v.p[o] * FMA[wv[o] & 15].r[k]); sb[o] = rnd (O[O_SUB]); syn[o] = rnd (O[O_SYNC]) - 1; if (syn[o] == o || (syn[o] >= 0 && S[L][P_OSC + syn[o] * ON_ + O_ON] < .5f)) syn[o] = -1; fms[o] = rnd (O[O_FMS]) - 1; if (fms[o] == 5) fms[o] = o; fm[o] = fms[o] < 0 ? 0 : O[O_FMA] * (fms[o] == o ? 1.2f : 9.f);
         }
         const float lv[6] = { run[0] ? q[P_OSC + O_LVL] : 0, run[1] ? q[P_OSC + ON_ + O_LVL] : 0, run[2] ? q[P_OSC + 2 * ON_ + O_LVL] : 0, run[3] ? q[P_OSC + 3 * ON_ + O_LVL] : 0, q[P_NLVL], q[P_RLVL] }; const float pn[6] = { q[P_OSC + O_PAN], q[P_OSC + ON_ + O_PAN], q[P_OSC + 2 * ON_ + O_PAN], q[P_OSC + 3 * ON_ + O_PAN], q[P_NPAN], q[P_RPAN] }, ab[6] = { q[P_OSC + O_AB], q[P_OSC + ON_ + O_AB], q[P_OSC + 2 * ON_ + O_AB], q[P_OSC + 3 * ON_ + O_AB], q[P_NAB], q[P_RAB] };
         for (int i = 0; i < 6; ++i) { if (fab (pn[i]) > .004f && lv[i] > 0) stereo = true; const float l = mn (1, 1 - pn[i]), r = mn (1, 1 + pn[i]), x[4] = { lv[i] * (1 - ab[i]) * l, lv[i] * (1 - ab[i]) * r, lv[i] * ab[i] * l, lv[i] * ab[i] * r }; bool u = false; for (int k = 0; k < 4; ++k) { g0[i][k] = fst ? x[k] : v.gn[i][k]; dg[i][k] = (x[k] - g0[i][k]) * iN; v.gn[i][k] = x[k]; u |= g0[i][k] + x[k] > 1e-6f; } if (u) used |= 1 << i; }
         const int nch = stereo ? 2 : 1; const int rp = rnd (q[P_RSRC]); static const int RA[6] = { 0, 2, 0, 1, 0, 1 }, RB[6] = { 1, 3, 2, 3, 3, 2 }; const bool ring = used & 32, noise = (used & 16) || fms[0] == 4 || fms[1] == 4 || fms[2] == 4 || fms[3] == 4 || rnd (q[P_FFMS]) == 5;
-        bool calc[4]; for (int o = 0; o < 4; ++o) { bool u = (used >> o) & 1; if (ring && (RA[rp] == o || RB[rp] == o)) u = true; for (int k = 0; k < 4; ++k) if (run[k] && fms[k] == o && fm[k] > 1e-5f) u = true; if (rnd (q[P_FFMS]) == o + 1 && q[P_FFMA] > 1e-5f) u = true; calc[o] = run[o] && u; }
+        bool calc[4]; for (int o = 0; o < 4; ++o) { bool u = ((used >> o) & 1) || srcm[o]; if (ring && (RA[rp] == o || RB[rp] == o)) u = true; for (int k = 0; k < 4; ++k) if (run[k] && fms[k] == o && fm[k] > 1e-5f) u = true; if (rnd (q[P_FFMS]) == o + 1 && q[P_FFMA] > 1e-5f) u = true; calc[o] = run[o] && u; }
         FC F[2]; for (int k = 0; k < 2; ++k)
         {
-            const float* Q = q + P_FLT + k * FN_; F[k].on = S[L][P_FLT + k * FN_ + F_ON] > .5f; F[k].ty = rnd (Q[F_TYPE]); float c = Q[F_CUT] + (v.pit - 60) * Q[F_KEY] + s[S_E1 + k] * Q[F_ENV] * 120 + v.vel * Q[F_VEL] * 120 + s[S_L1 + k] * Q[F_LFO] * 60 + 3.f * card (12 + k); if (v.un > 1) c += v.upos * th_ * 2; c = cl (c, 8, 136.5f); T.cut[L][k] = c;
-            const float g = tnp (mn (nhz (c), sr * (os > 1 ? .7f : .44f)) * ifs * .5f); F[k].g = fst ? g : v.g[k]; F[k].dg = (g - F[k].g) * iN; v.g[k] = g; F[k].res = Q[F_RES]; F[k].mor = Q[F_MORPH]; const float d = Q[F_DRV]; F[k].drv = .35f + d * d * 4.5f + d * .6f; F[k].cmp = 1 / (.35f + d * .6f + d * d * 1.7f);
+            const float* Q = q + P_FLT + k * FN_; F[k].on = S[L][P_FLT + k * FN_ + F_ON] > .5f; F[k].ty = rnd (S[L][P_FLT + k * FN_ + F_TYPE]); float c = Q[F_CUT] + (v.pit - 60) * Q[F_KEY] + s[S_E1 + k] * Q[F_ENV] * 120 + v.vel * Q[F_VEL] * 120 + s[S_L1 + k] * Q[F_LFO] * 60 + 3.f * card (12 + k); if (v.un > 1) c += v.upos * th_ * 2; c = cl (c, 8, 136.5f); T.cut[L][k] = c;
+            const float g = tnp (mn (nhz (c), sr * (os > 1 ? .7f : .44f)) * ifs * .5f); F[k].g = fst ? g : v.g[k]; F[k].dg = (g - F[k].g) * iN; v.g[k] = g; F[k].res = Q[F_RES]; F[k].mor = Q[F_MORPH]; const float d = Q[F_DRV]; F[k].drv = .35f + d * d * 4.5f + d * .6f; F[k].cmp = 1 / (.35f + d * .6f + d * d * 1.7f); if (F[k].ty > 15 && F[k].on) { auto& z = vfl[vi][k]; if (fst) z.reset(); F[k].drv = mx (0, (d - .15f) / .85f); F[k].hz = nhz (c); z.set (F[k].ty - 15, F[k].hz, F[k].res, F[k].drv, 1, fs, F[k].mor, 0, N); }
         }
         const float rt = q[P_FROUTE], bA = mn (1, 2 * (1 - q[P_FBAL])) * (1 - rt), bB = mn (1, 2 * q[P_FBAL]); const int ffs = rnd (q[P_FFMS]) - 1; const float ffa = q[P_FFMA] * 5;
         const float ev = s[S_E3]; float e = ev; const int vc = rnd (q[P_AVCA]); if (vc == 1) e = pw (ev, 1.6f); else if (vc == 2) e = ev * (1.5f - .5f * ev * ev); const float trem = 1 - q[P_LAMP] * (.5f - .5f * s[S_L3]);
         if (v.steal) { v.fade -= dt / .006f; if (v.fade < 0) v.fade = 0; } const float pa = cl (q[P_APAN] + v.upan * q[P_USPR], -1, 1), amp = e * trem * (1 - q[P_AVEL] * (1 - v.vel * v.vel)) * q[P_ALVL] * v.fade * .8f / sq ((float) v.un); v.amp = ev * v.fade;
         const float aL = amp * mn (1, 1 - pa) , aR = amp * mn (1, 1 + pa); float al = v.aL, ar = v.aR; const float dal = (aL - al) * iN, dar = (aR - ar) * iN; v.aL = aL; v.aR = aR; const float ad = q[P_ADRV], adg = 1 + ad * ad * 14, adc = 1 / (1 + ad * ad * 5.5f), nc = q[P_NCOL], na = nc < 0 ? opA (12000 * ex2 (nc * 6), fs) : opA (30 * ex2 (nc * 8), fs);
-        int mip[4]; for (int o = 0; o < 4; ++o) { const float fi = mx (inc[o], v.inc[o]) * (ty[o] == 1 && sb[o] ? 1 + tn[o] * 2.5f : 1.f); int m = 0; while (m < Waves::NMIP - 1 && (float) Waves::harm (m) * fi > .55f) ++m; mip[o] = m; }
+        int mip[4]; for (int o = 0; o < 4; ++o) { const float fi = mx (inc[o], v.inc[o]) * ((ty[o] == 1 || ty[o] == 4) && sb[o] ? 1 + tn[o] * 2.5f : 1.f); int m = 0; while (m < Waves::NMIP - 1 && (float) Waves::harm (m) * fi > .55f) ++m; mip[o] = m; }
         for (int i = 0; i < N; ++i)
         {
             float n = 0; if (noise) { const float w = rng.b(); v.nz += na * (w - v.nz); n = nc < 0 ? v.nz * (1 - nc * 2.2f) : w - v.nz * (nc > .01f); }
             float wrap[4] { -1, -1, -1, -1 };
             float dd[4]; for (int o = 0; o < 4; ++o)
             {
-                if (! run[o]) continue; float d = inc[o]; inc[o] += dinc[o]; sh[o] += dsh[o]; tn[o] += dtn[o]; if (fm[o] > 1e-5f) d *= 1 + fm[o] * (fms[o] == 4 ? n * .4f : v.out[fms[o]]); d = cl (d, -.45f, .45f);
+                if (! run[o]) continue; float d = inc[o]; inc[o] += dinc[o]; sh[o] += dsh[o]; tn[o] += dtn[o]; if (fm[o] > 1e-5f) d *= 1 + fm[o] * (fms[o] == 4 ? n * .4f : v.out[fms[o]] * mg[fms[o]]); d = cl (d, -.45f, .45f);
                 v.p[o] += d; if (v.p[o] >= 1) { v.p[o] -= 1; wrap[o] = v.p[o] / mx (d, 1e-6f); } else if (v.p[o] < 0) v.p[o] += 1; dd[o] = mx (fab (d), 1e-6f); const int w = wv[o];
-                if (ty[o] == 0) { if (w == 6 || w == 7) { v.p2[o] = fr (v.p2[o] + d * (1 + tn[o] * tn[o] * .03f)); } else if (w == 10) { static const float D[6] = { -.11002313f, -.06288439f, -.01952356f, .01991221f, .06216538f, .10745242f }; const float dt_ = tn[o] * tn[o]; for (int k = 0; k < 6; ++k) { float x = v.sw[o][k] + d * (1 + D[k] * dt_); v.sw[o][k] = x - flo (x); } } }
+                if (ty[o] == 0) { if (w == 6 || w == 7) { v.p2[o] = fr (v.p2[o] + d * (1 + tn[o] * tn[o] * .03f)); } else if (w == 10) { static const float D[6] = { -.11002313f, -.06288439f, -.01952356f, .01991221f, .06216538f, .10745242f }; const float dt_ = tn[o] * tn[o]; for (int k = 0; k < 6; ++k) { float x = v.sw[o][k] + d * (1 + D[k] * dt_); v.sw[o][k] = x - flo (x); } } } else if (ty[o] == 3) { const float* r_ = FMA[w & 15].r; for (int k = 0; k < 4; ++k) v.sw[o][k] = fr (v.sw[o][k] + d * r_[k]); }
             }
             for (int o = 0; o < 4; ++o)
             {
                 if (! run[o]) continue; const float ad_ = dd[o]; const int w = wv[o];
                 float r = -1; if (syn[o] >= 0 && wrap[syn[o]] >= 0) r = mn (wrap[syn[o]], .9999f);
                 if (! calc[o]) { if (r >= 0) v.p[o] = r * ad_; continue; }
+                float pmo = 0; if (pm[o]) { for (int a = 0; a < 4; ++a) { fx_[a][o] += dfx[a][o]; if (run[a]) pmo += fx_[a][o] * (a == o ? .5f * (v.out[a] + v.opv[a]) : v.out[a]) * mg[a]; } } v.opv[o] = v.out[o];
                 auto val = [&] (float p, float dt_) -> float
                 {
+                    if (pmo != 0 && ty[o] != 3) { p = fr (p + pmo); if (dt_ > 2e-6f) { float dq = fab (p - v.pq[o]); dq = mn (dq, 1 - dq); dt_ = cl (dq, dt_, .45f); v.pq[o] = p; } }
+                    if (ty[o] == 3) { float f4[4] = { v.sw[o][0] + pmo, v.sw[o][1], v.sw[o][2], v.sw[o][3] }; return fmOsc (w, f4, v.fbm[o], sh[o], tn[o], dt_) * 1.1f; }
+                    if (ty[o] == 4) { if (! mine[o]) return 0; const int k = sb[o]; if (! k) return mine[o]->get (sh[o], p, mip[o]); float a = 1; const float x = warp (k, p, tn[o]); if (k == 7) a = lerp (1, .5f - .5f * cs (p), tn[o]); else if (k == 3 || k == 4) a = lerp (1, mn (1, (1 - p) * 12), mn (1, tn[o] * 6)); return mine[o]->get (sh[o], x, mip[o]) * a; }
                     if (ty[o] == 0) return classic (imn (w, 10), p, v.p2[o], v.sw[o], dt_, sh[o], tn[o]);
                     if (ty[o] == 1) { const int k = sb[o]; if (! k) return waves().get (w, sh[o], p, mip[o]); float a = 1; const float x = warp (k, p, tn[o]); if (k == 7) a = lerp (1, .5f - .5f * cs (p), tn[o]); else if (k == 3 || k == 4) { const float ed = mn (1, (1 - p) * 12); a = lerp (1, ed, mn (1, tn[o] * 6)); } return waves().get (w, sh[o], x, mip[o]) * a; }
                     const float in = sb[o] ? (p < .25f ? 4 * p : p < .75f ? 2 - 4 * p : 4 * p - 4) : sn (p); const float lim_ = mn (1, .006f / ad_ + .03f), dv = .3f + sh[o] * sh[o] * 14 * lim_; return shapef (w, in * dv + (tn[o] - .5f) * 2.4f) - shapef (w, (tn[o] - .5f) * 2.4f) * .6f;
                 };
                 if (syn[o] >= 0)
                 {   // band limited hard sync, one sample late
-                    float x; if (r < 0) x = val (v.p[o], ad_); else { const float before = val (v.p[o], 1e-6f); v.p[o] = r * ad_; if (ty[o] == 0) for (float& z : v.sw[o]) z = v.p[o]; if (ty[o] == 0 && (w == 6 || w == 7)) v.p2[o] = v.p[o]; const float after = val (v.p[o] + 2e-6f, 1e-6f); const float j = .5f * (after - before); v.pend[o] += j * r * r; x = after - j * (1 - r) * (1 - r); } v.out[o] = v.pend[o]; v.pend[o] = x;
+                    float x; if (r < 0) x = val (v.p[o], ad_); else { const float before = val (v.p[o], 1e-6f); v.p[o] = r * ad_; if (ty[o] == 0) for (float& z : v.sw[o]) z = v.p[o]; else if (ty[o] == 3) for (int k = 0; k < 4; ++k) v.sw[o][k] = v.p[o] * FMA[w & 15].r[k]; if (ty[o] == 0 && (w == 6 || w == 7)) v.p2[o] = v.p[o]; const float after = val (v.p[o] + 2e-6f, 1e-6f); const float j = .5f * (after - before); v.pend[o] += j * r * r; x = after - j * (1 - r) * (1 - r); } v.out[o] = v.pend[o]; v.pend[o] = x;
                 }
                 else v.out[o] = val (v.p[o], ad_);
             }
+            for (int o = 0; o < 4; ++o) mg[o] += dmg[o];
             float in[2][2] {}; if (used & 15) for (int o = 0; o < 4; ++o) if (used >> o & 1) { const float x = v.out[o]; in[0][0] += x * (g0[o][0] += dg[o][0]); in[1][0] += x * (g0[o][2] += dg[o][2]); if (stereo) { in[0][1] += x * (g0[o][1] += dg[o][1]); in[1][1] += x * (g0[o][3] += dg[o][3]); } }
             if (used & 16) { in[0][0] += n * (g0[4][0] += dg[4][0]); in[1][0] += n * (g0[4][2] += dg[4][2]); if (stereo) { in[0][1] += n * (g0[4][1] += dg[4][1]); in[1][1] += n * (g0[4][3] += dg[4][3]); } }
             if (ring) { const float x = v.out[RA[rp]] * v.out[RB[rp]] * 1.3f; in[0][0] += x * (g0[5][0] += dg[5][0]); in[1][0] += x * (g0[5][2] += dg[5][2]); if (stereo) { in[0][1] += x * (g0[5][1] += dg[5][1]); in[1][1] += x * (g0[5][3] += dg[5][3]); } }
-            F[0].g += F[0].dg; F[1].g += F[1].dg; float gA = F[0].g, gB = F[1].g; if (ffs >= 0 && ffa > 1e-4f) { const float m = ex2 (ffa * (ffs == 4 ? n : v.out[ffs])); gA = mn (gA * m, 6); gB = mn (gB * m, 6); }
+            F[0].g += F[0].dg; F[1].g += F[1].dg; float gA = F[0].g, gB = F[1].g; if (ffs >= 0 && ffa > 1e-4f) { const float m = ex2 (ffa * (ffs == 4 ? n : v.out[ffs])); gA = mn (gA * m, 6); gB = mn (gB * m, 6); if (! (i & 3)) for (int k = 0; k < 2; ++k) if (F[k].ty > 15 && F[k].on) vfl[vi][k].set (F[k].ty - 15, F[k].hz * m, F[k].res, F[k].drv, 1, fs, F[k].mor, 0, 4); }
+            auto xf = [&] (int k, float a, int c) -> float { auto& z = vfl[vi][k]; if (c == 0 && z.rs > 0) z.ramp(); float r = (float) z.one (c, a); if (z.type == 26) r *= pw ((float) (1 - z.fb), -.6f); if (c == nch - 1 && z.type >= 23 && z.type <= 28) z.ci = (z.ci + 1) & 2047; if (! (r > -40 && r < 40)) { z.reset(); r = 0; } return r; };
             float y[2]; for (int c = 0; c < nch; ++c)
             {
-                float a = in[0][c]; if (F[0].on) a = filt (F[0].ty, v.f[0][c], a * F[0].drv, gA, F[0].res, F[0].mor) * F[0].cmp; float b = in[1][c] + a * rt; if (F[1].on) b = filt (F[1].ty, v.f[1][c], b * F[1].drv, gB, F[1].res, F[1].mor) * F[1].cmp; float x = a * bA + b * bB;
+                float a = in[0][c]; if (F[0].on) a = F[0].ty > 15 ? xf (0, a, c) : filt (F[0].ty, v.f[0][c], a * F[0].drv, gA, F[0].res, F[0].mor) * F[0].cmp; float b = in[1][c] + a * rt; if (F[1].on) b = F[1].ty > 15 ? xf (1, b, c) : filt (F[1].ty, v.f[1][c], b * F[1].drv, gB, F[1].res, F[1].mor) * F[1].cmp; float x = a * bA + b * bB;
                 if (ad > .003f) x = (th (x * adg + .12f * ad) - th (.12f * ad)) * adc * (1 + ad * .9f); if (vc == 3) x = x + .18f * x * x * (fab (x) < 2 ? 1.f : 0.f) - .05f * x * x * x * (fab (x) < 2 ? 1.f : 0.f); y[c] = x;
             }
             if (nch == 1) y[1] = y[0]; al += dal; ar += dar; bL[i] += y[0] * al; bR[i] += y[1] * ar;
@@ -267,9 +285,9 @@ struct Engine
     void tick()
     {
         const float dt = (float) BLK / sr, bpm = hostBpm > 1 ? hostBpm : P.p[GB + G_BPM]; const float a = 1 - ex (-dt / .010f); T.bpm = bpm;
-        for (int l = 0; l < NL; ++l) { const float* p = P.p + l * NP; for (int i = 0; i < NP; ++i) { if (stepped (tab().d[i])) S[l][i] = p[i]; else S[l][i] += a * (p[i] - S[l][i]); } for (int k = 0; k < NLFO; ++k) { const float* E = S[l] + P_LFO + k * LN_; lph[l][k] = E[L_SYNC] > .5f && hostPlay ? fr ((float) (song / DIVB[divIdx (E[L_RATE])] - __builtin_floor (song / DIVB[divIdx (E[L_RATE])]))) : fr (lph[l][k] + dt * (E[L_SYNC] > .5f ? bpm / 60 / DIVB[divIdx (E[L_RATE])] : lfoHz (E[L_RATE]))); } }
-        for (int i = 0; i < G_N; ++i) { const float t = P.p[GB + i]; if (stepped (tab().d[NP + i])) G[i] = t; else G[i] += a * (t - G[i]); } for (int i = 0; i < 8; ++i) mac[i] = G[G_MAC + i];
-        pad (dt); arp (bpm, dt); const int os = G[G_HQ] > .5f ? 2 : 1; const int N = BLK * os; float mxL[BLK] {}, mxR[BLK] {}, sL[BLK] {}, sR[BLK] {}; int cnt_ = 0;
+        for (int l = 0; l < NL; ++l) { const float* p = P.p + l * NP; for (int i = 0; i < NPV; ++i) { if (stepped (tab().d[i])) S[l][i] = p[i]; else S[l][i] += a * (p[i] - S[l][i]); } for (int k = 0; k < NLFO; ++k) { const float* E = S[l] + P_LFO + k * LN_; lph[l][k] = E[L_SYNC] > .5f && hostPlay ? fr ((float) (song / DIVB[divIdx (E[L_RATE])] - __builtin_floor (song / DIVB[divIdx (E[L_RATE])]))) : fr (lph[l][k] + dt * (E[L_SYNC] > .5f ? bpm / 60 / DIVB[divIdx (E[L_RATE])] : lfoHz (E[L_RATE]))); } }
+        for (int i = 0; i < G_SMO; ++i) { const float t = P.p[GB + i]; if (stepped (tab().d[NP + i])) G[i] = t; else G[i] += a * (t - G[i]); } for (int i = 0; i < 8; ++i) mac[i] = G[G_MAC + i];
+        pad (dt); arp (bpm, dt); env.bpm = bpm; env.beat = song; { u32 b = 0; for (auto& v : V) if (v.on && v.gate && v.id >= b) { b = v.id; we.curPitch = v.pit; } } const int os = G[G_HQ] > .5f ? 2 : 1; const int N = BLK * os; float mxL[BLK] {}, mxR[BLK] {}, sL[BLK] {}, sR[BLK] {}; int cnt_ = 0;
         for (int l = 0; l < NL; ++l)
         {
             float b[2][BLK * 2] {}; bool any = false; for (auto& v : V) if (v.on && v.lay == l) { voice (v, dt, bpm, b[0], b[1], os); any = true; ++cnt_; } (void) any; float o[2][BLK];
@@ -278,13 +296,17 @@ struct Engine
                 if (os == 1) memcpy (o[c], b[c], sizeof (float) * BLK); else { float* h = hist[l][c]; float x[96 + 32]; memcpy (x, h, sizeof (float) * 96); memcpy (x + 96, b[c], sizeof (float) * 32); for (int i = 0; i < BLK; ++i) { const float* m = x + 96 + 2 * i - 47; float y = .5f * m[0]; for (int k = 0; k < 24; ++k) y += hb[k] * (m[2 * k + 1] + m[-2 * k - 1]); o[c][i] = y; } memcpy (h, x + 32, sizeof (float) * 96); }
                 for (int i = 0; i < BLK; ++i) { const float x = o[c][i], y = x - dcx[l][c] + .9993f * dcy[l][c]; dcx[l][c] = x; dcy[l][c] = fab (y) < 1e-15f ? 0 : y; o[c][i] = y; }
             }
-            (void) N; fx[l].run (o[0], o[1], BLK, P.p + l * NP, bpm); const float* q = S[l]; const float vol = q[P_LVOL] * (P.p[l * NP + P_LON] > .5f ? 1.f : 0.f), tl = vol * mn (1, 1 - q[P_LPAN]), tr = vol * mn (1, 1 + q[P_LPAN]), ts = q[P_RSND] * q[P_RSND]; float pk = 0;
+            (void) N; { const float* q = P.p + l * NP; const int pt = rnd (q[P_PRET]); if (pt > 7 || tub[l].fade > 0) { const auto& sp = whisker::kFx[whisker::FX_purrvc]; namespace z = whisker::fxp::purrvc; if (! tp[l][R_ON]) { tp[l][0] = (float) mods().back[whisker::FX_purrvc]; modDefaults (tp[l]); tp[l][R_ON] = 1; } tp[l][R_TYPE] = pt > 7 ? (float) mods().back[whisker::FX_purrvc] : 0.f; auto T_ = [&] (int k, float x) { tp[l][R_P + k] = specN (sp.ps[k], x); }; if (pt > 7) T_ (z::p_tube, (float) (pt - 8)); T_ (z::p_gain, 6 + q[P_PREA] * 74); T_ (z::p_colour, 10 + q[P_PREC] * 90); T_ (z::p_match, 1); T_ (z::p_mix, q[P_PREM]); tub[l].run (tp[l], o[0], o[1], BLK); } else if (tub[l].pend.load (std::memory_order_relaxed)) { static float z_[RN] {}; tub[l].run (z_, o[0], o[1], BLK); } }
+            fx[l].run (o[0], o[1], BLK, P.p + l * NP, bpm); for (int i = 0; i < NINS; ++i) ins[l][i].run (P.p + l * NP + P_INS + i * RN, o[0], o[1], BLK); memcpy (we.S.tk[l].l, o[0], sizeof (o[0])); memcpy (we.S.tk[l].r, o[1], sizeof (o[1])); const float* q = S[l]; const float vol = q[P_LVOL] * (P.p[l * NP + P_LON] > .5f ? 1.f : 0.f), tl = vol * mn (1, 1 - q[P_LPAN]), tr = vol * mn (1, 1 + q[P_LPAN]), ts = q[P_RSND] * q[P_RSND]; float pk = 0;
             for (int i = 0; i < BLK; ++i) { const float t = (float) (i + 1) / BLK; const float x = o[0][i] * lerp (gl[l][0], tl, t), y = o[1][i] * lerp (gl[l][1], tr, t), s = lerp (gs[l], ts, t); mxL[i] += x; mxR[i] += y; sL[i] += x * s; sR[i] += y * s; pk = mx (pk, mx (fab (x), fab (y))); } gl[l][0] = tl; gl[l][1] = tr; gs[l] = ts; T.lay[l] = mx (pk, T.lay[l] * .995f);
         }
         T.voices = cnt_; T.held = nk; memset (T.keys, 0, 128); for (auto& v : V) if (v.on && v.gate) T.keys[icl (v.key, 0, 127)] |= (u8) (1 << v.lay);
-        float rL[BLK], rR[BLK]; rev.run (sL, sR, rL, rR, BLK, P.p + GB); if (eqs[0] != G[G_EQL] || eqs[1] != G[G_EQM] || eqs[2] != G[G_EQF] || eqs[3] != G[G_EQH]) { eqs[0] = G[G_EQL]; eqs[1] = G[G_EQM]; eqs[2] = G[G_EQF]; eqs[3] = G[G_EQH]; eq[0].set (1, 110, .7f, eqs[0], sr); eq[1].set (0, nhz (eqs[2]), .8f, eqs[1], sr); eq[2].set (2, 8000, .7f, eqs[3], sr); }
+        float rL[BLK], rR[BLK]; { const int rt = rnd (G[G_REVT]); if (rt < 4) rev.run (sL, sR, rL, rR, BLK, P.p + GB); else memset (rL, 0, sizeof (rL)), memset (rR, 0, sizeof (rR));
+          if (rt > 3 || rvx.fade > 0 || rvx.pend.load (std::memory_order_relaxed)) { const auto& sp = whisker::kFx[whisker::FX_verb]; namespace z = whisker::fxp::verb; const float vb = (float) mods().back[whisker::FX_verb]; if (! rvp[R_ON]) { rvp[0] = vb; modDefaults (rvp); rvp[R_ON] = 1; } rvp[R_TYPE] = rt > 3 ? vb : 0.f; auto T_ = [&] (int k, float x) { rvp[R_P + k] = specN (sp.ps[k], x); }; if (rt > 3) T_ (z::p_type, (float) (rt - 4)); T_ (z::p_decay, .2f * ex2 (G[G_REVS] * 6.64f)); T_ (z::p_damp, 800 * ex2 (G[G_REVD] * 4.64f)); T_ (z::p_pre, G[G_REVP] * 1000); T_ (z::p_mod, G[G_REVMOD]); T_ (z::p_size, .3f + .6f * G[G_REVS]); rvx.run (rvp, sL, sR, BLK, true); for (int i = 0; i < BLK; ++i) { rL[i] += sL[i] * .8f; rR[i] += sR[i] * .8f; } } } 
         const float rm = G[G_REVM] * G[G_REVM] * 1.6f, vt = G[G_VOL]; const bool lm = G[G_LIM] > .5f; float pl = 0, pr = 0, q0 = 0, q1 = 0;
-        for (int i = 0; i < BLK; ++i) { const float g = lerp (gvol, vt, (float) (i + 1) / BLK); float x = (mxL[i] + rL[i] * rm), y = (mxR[i] + rR[i] * rm); for (auto& e : eq) { x = e.p (x, 0); y = e.p (y, 1); } x *= g; y *= g; if (lm) lim.run (x, y); if (! (x > -100 && x < 100)) x = 0; if (! (y > -100 && y < 100)) y = 0; oL[i] = x; oR[i] = y; pl = mx (pl, fab (x)); pr = mx (pr, fab (y)); q0 += x * x; q1 += y * y; T.scope[T.scopeW] = (x + y) * .5f; T.scopeW = (T.scopeW + 1) & (SCN - 1); }
+        for (int i = 0; i < BLK; ++i) { mxL[i] += rL[i] * rm; mxR[i] += rR[i] * rm; }
+        auto tone = [&] { meq.run (mxL, mxR, BLK, G, T.eqd); bsat.run (mxL, mxR, BLK, G); }; const bool aft = G[G_EQPOS] > .5f; if (! aft) tone(); for (int k = 0; k < NRK; ++k) { rk[k].run (P.p + GB + G_RK + k * RN, mxL, mxR, BLK); T.sgr[k] = rk[k].gr; } if (aft) tone(); for (int k = 0; k < 4; ++k) T.bsl[k] = G[G_BSON] > .5f ? bsat.lev[k] : 0;
+        for (int i = 0; i < BLK; ++i) { const float g = lerp (gvol, vt, (float) (i + 1) / BLK); float x = mxL[i] * g, y = mxR[i] * g; if (lm) lim.run (x, y); if (! (x > -100 && x < 100)) x = 0; if (! (y > -100 && y < 100)) y = 0; oL[i] = x; oR[i] = y; pl = mx (pl, fab (x)); pr = mx (pr, fab (y)); q0 += x * x; q1 += y * y; T.scope[T.scopeW] = x; T.scopeR[T.scopeW] = y; T.scopeW = (T.scopeW + 1) & (SCN - 1); }
         gvol = vt; const float dk = ex (-dt / .35f); T.pk[0] = mx (pl, T.pk[0] * dk); T.pk[1] = mx (pr, T.pk[1] * dk); T.rm[0] += (dt / .3f) * (q0 / BLK - T.rm[0]); T.rm[1] += (dt / .3f) * (q1 / BLK - T.rm[1]); T.gr = lm ? lim.gr : 1; T.padX = px; T.padY = py; song += bpm / 60.0 * dt;
     }
     int latency() const { return P.p[GB + G_LIM] > .5f ? lim.la : 0; }

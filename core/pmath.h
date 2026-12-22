@@ -1,12 +1,7 @@
-// MeowPoly core maths. Freestanding C++17 (no standard library), so the page and the plugin run the same code.
+// MeowPoly core maths, shared by the page and the plugin.
 #pragma once
-#ifndef __wasm__
 #include <string.h>
-#endif
-typedef unsigned int u32; typedef int i32; typedef unsigned char u8; typedef __SIZE_TYPE__ usize;
-#ifdef __wasm__
-extern "C" { void* memcpy (void*, const void*, usize); void* memset (void*, int, usize); }
-#endif
+typedef unsigned int u32; typedef int i32; typedef unsigned char u8; typedef size_t usize;
 namespace purr
 {
 static constexpr float PI = 3.14159265358979f;
