@@ -1,4 +1,4 @@
-// Every parameter of Purrlyphony: 4 layers with the same set, plus globals. One table feeds the engine, the window, the host and the manual.
+// Every parameter of MeowPoly: 4 layers with the same set, plus globals. One table feeds the engine, the window, the host and the manual.
 #pragma once
 #include "pmath.h"
 namespace purr

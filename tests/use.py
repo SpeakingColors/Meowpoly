@@ -1,6 +1,6 @@
 # Uses the page like a person: plays keys, turns knobs, menus, dialogs, save and reload; measures the sound the worklet makes.
 from playwright.sync_api import sync_playwright
-U='file:///home/claude/Purrlyphony/docs/mockup/index.html'
+U='file://' + __import__('os').path.abspath(__import__('os').path.dirname(__file__) + '/../docs/mockup/index.html')
 with sync_playwright() as p:
     b = p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required']); c = b.new_context(viewport={'width': 1452, 'height': 832}); pg = c.new_page(); errs = []
     pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None); pg.on('pageerror', lambda e: errs.append(str(e))); pg.goto(U); pg.wait_for_timeout(900)

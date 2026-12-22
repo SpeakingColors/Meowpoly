@@ -1,4 +1,4 @@
-// Purrlyphony engine: 4 layers, per voice 4 oscillators, noise, ring, 2 filters, 4 envelopes, 5 LFOs, motion lanes, 12 mod slots.
+// MeowPoly engine: 4 layers, per voice 4 oscillators, noise, ring, 2 filters, 4 envelopes, 5 LFOs, motion lanes, 12 mod slots.
 #pragma once
 #include "tables.h"
 #include "fx.h"

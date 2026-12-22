@@ -1,4 +1,4 @@
-// Purrlyphony core maths. Freestanding C++17 (no standard library), so the page and the plugin run the same code.
+// MeowPoly core maths. Freestanding C++17 (no standard library), so the page and the plugin run the same code.
 #pragma once
 #ifndef __wasm__
 #include <string.h>

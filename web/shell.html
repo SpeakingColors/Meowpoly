@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Purrlyphony</title><meta name="claude:search" content="Purrlyphony, a playable four layer polyphonic synthesizer by Studio 87, running its real engine in the page. Play with the mouse, computer keys or a MIDI keyboard. Dark purple panels, walnut sides, cat logo. Four oscillators per layer, two filters, motion lanes, mod matrix, physics pad, effects and 102 sounds. Also known as a virtual analog synth, VST mockup, soft synth.">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MeowPoly</title><meta name="claude:search" content="MeowPoly, a playable four layer polyphonic synthesizer by Studio 87, running its real engine in the page. Play with the mouse, computer keys or a MIDI keyboard. Dark purple panels, walnut sides, cat logo. Four oscillators per layer, two filters, motion lanes, mod matrix, physics pad, effects and 102 sounds. Also known as a virtual analog synth, VST mockup, soft synth.">
 <style>
 @font-face{font-family:BC;font-weight:600;src:url(data:font/ttf;base64,@@BC600@@)}
 @font-face{font-family:BC;font-weight:700;src:url(data:font/ttf;base64,@@BC700@@)}
@@ -9,20 +9,20 @@ html,body{margin:0;height:100%;background:#050507;overflow:hidden;overscroll-beh
 canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;outline:none;border-radius:8px}
 .r{position:absolute;z-index:2}.n,.s{left:12px;right:12px;height:8px;cursor:ns-resize}.n{top:-4px}.s{bottom:-4px}.e,.o{top:12px;bottom:12px;width:8px;cursor:ew-resize}.e{right:-4px}.o{left:-4px}
 .ne,.nw,.se,.sw{width:16px;height:16px}.ne{right:-4px;top:-4px;cursor:nesw-resize}.sw{left:-4px;bottom:-4px;cursor:nesw-resize}.nw{left:-4px;top:-4px;cursor:nwse-resize}.se{right:-4px;bottom:-4px;cursor:nwse-resize}
-</style></head><body><div id="w"><canvas id="c" tabindex="0" aria-label="Purrlyphony synthesizer"></canvas><i class="r n"></i><i class="r s"></i><i class="r e"></i><i class="r o"></i><i class="r ne"></i><i class="r nw"></i><i class="r se"></i><i class="r sw"></i></div>
+</style></head><body><div id="w"><canvas id="c" tabindex="0" aria-label="MeowPoly synthesizer"></canvas><i class="r n"></i><i class="r s"></i><i class="r e"></i><i class="r o"></i><i class="r ne"></i><i class="r nw"></i><i class="r se"></i><i class="r sw"></i></div>
 <script>
 'use strict';
 const B64="@@WASM@@",W=1440,H=820,cv=document.getElementById('c'),box=document.getElementById('w'),g=cv.getContext('2d');
 const bytes=Uint8Array.from(atob(B64),c=>c.charCodeAt(0));
 const imgs=["@@WL@@","@@WR@@"].map(s=>{const i=new Image();i.src='data:image/jpeg;base64,'+s;return i});
 let U,mem,node=null,ctx=null,ready=false,pendingNotes=[],store={};
-try{store=JSON.parse(localStorage.getItem('purrlyphony')||'{}')}catch(e){}
-const keep=()=>{try{localStorage.setItem('purrlyphony',JSON.stringify(store))}catch(e){}};
+try{store=JSON.parse(localStorage.getItem('meowpoly')||localStorage.getItem('purrlyphony')||'{}')}catch(e){}
+const keep=()=>{try{localStorage.setItem('meowpoly',JSON.stringify(store))}catch(e){}};
 const dec=new TextDecoder(),enc=new TextEncoder(),rdS=(p,n)=>dec.decode(new Uint8Array(mem.buffer,p,n));
 const send=m=>{if(node&&ready)node.port.postMessage(m)};
 const allPatch=()=>({t:'patch',p:new Float32Array(mem.buffer,U.u_patch(),U.nt()).slice(),s:new Float32Array(mem.buffer,U.u_st(),U.nst()).slice()});
 const putIn=s=>{const b=enc.encode(s).slice(0,19000),p=U.u_in(),m=new Uint8Array(mem.buffer);m.set(b,p);m[p+b.length]=0};
-const urls=['https://ko-fi.com/studio87','https://github.com/SpeakingColors'];
+const urls=['https://ko-fi.com/studio87','https://github.com/SpeakingColors/MeowPoly'];
 const imp={param:(i,v)=>send({t:'set',i,v}),gest(){},step:(l,a,s,v)=>send({t:'step',l,a,s,v}),patch:()=>send(allPatch()),note:(n,v)=>note(n,v),wheel:(k,v)=>send({t:'wheel',k,v}),pad:(k,x,y)=>send({t:'pad',k,x,y}),panic:()=>send({t:'panic'}),url:k=>{const a=document.createElement('a');a.href=urls[k];a.target='_blank';a.rel='noopener';document.body.append(a);a.click();a.remove()},
  copy:(p,n)=>{const s=rdS(p,n);const fb=()=>{const t=document.createElement('textarea');t.value=s;document.body.append(t);t.select();try{document.execCommand('copy')}catch(e){}t.remove();cv.focus()};if(navigator.clipboard)navigator.clipboard.writeText(s).catch(fb);else fb()},
  paste:()=>{pasteDlg()},saveUser:(i,p,n)=>{store.u=store.u||{};if(n)store.u[i]=rdS(p,n);else delete store.u[i];keep()},prefs:()=>{store.theme=U.u_theme();store.tips=U.u_tips();keep()},resetSize:()=>{size=0;fit()}};
