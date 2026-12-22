@@ -54,7 +54,7 @@ jobs:
       - name: Stage files
         run: |
           mkdir -p stage/vst3
-          v=$(find build -type d -name "*.vst3" | head -1); echo "VST3: $v"
+          v=$(find build -type d -name "*.vst3" -path "*Release*" | head -1); echo "VST3: $v"
           cp -r "$v"/. "stage/vst3/"
           exe=$(find build -name "*.exe" -path "*Standalone*" | head -1); echo "EXE: $exe"
           cp "$exe" "stage/$PRODUCT.exe"
@@ -90,7 +90,7 @@ jobs:
         run: |
           ver="${TAGIN:-$GITHUB_REF_NAME}"; ver="${ver#v}"; echo "$ver" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || ver=0.0.1
           id="io.github.speakingcolors.$(echo "$NAME" | tr 'A-Z' 'a-z')"
-          v=$(find build -type d -name "*.vst3" | head -1); a=$(find build -type d -name "*.app" | head -1)
+          v=$(find build -type d -name "*.vst3" -path "*Release*" | head -1); a=$(find build -type d -name "*.app" | head -1)
           echo "VST3: $v  APP: $a"
           mkdir -p root/vst3 root/app root/doc
           osacompile -o "root/app/Uninstall $PRODUCT.app" packaging/macos-uninstall.applescript
@@ -115,7 +115,7 @@ jobs:
           ver="${TAGIN:-$GITHUB_REF_NAME}"; ver="${ver#v}"; if echo "$ver" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then sed -i.bak -E "s/^(project\([A-Za-z0-9_]+ VERSION )[0-9.]+/\1$ver/" CMakeLists.txt; rm -f CMakeLists.txt.bak; fi
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
           cmake --build build --parallel 4
-          v=$(find build -type d -name "*.vst3" | head -1); echo "VST3: $v"
+          v=$(find build -type d -name "*.vst3" -path "*Release*" | head -1); echo "VST3: $v"
           mkdir -p out && tar -C "$(dirname "$v")" -czf "out/$NAME-linux-vst3.tar.gz" "$(basename "$v")"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
