@@ -1,0 +1,13 @@
+// Runs the real processor and window: every factory sound, save and reload, parameter text, window pictures.
+#define PURR_TEST 1
+#include "../src/Plugin.cpp"
+#include <cstdio>
+int main (int c, char** v)
+{
+    juce::ScopedJuceInitialiser_GUI g; int bad = 0; Proc p; p.setPlayConfigDetails (0, 2, 48000, 512); p.prepareToPlay (48000, 512); juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer m;
+    for (int s = 0; s < NFACT; ++s) { p.U->loadIdx (s); float pk = 0; for (int i = 0; i < 180; ++i) { m.clear(); if (i == 6) { m.addEvent (juce::MidiMessage::noteOn (1, 57, .8f), 100); m.addEvent (juce::MidiMessage::noteOn (1, 64, .8f), 300); } if (i == 120) { m.addEvent (juce::MidiMessage::noteOff (1, 57), 0); m.addEvent (juce::MidiMessage::noteOff (1, 64), 0); } p.processBlock (b, m); pk = juce::jmax (pk, b.getMagnitude (0, 512)); if (! std::isfinite (b.getRMSLevel (0, 0, 512))) ++bad, printf ("NaN in %s\n", p.U->P.name.s); } if (pk < .02f || pk > 1.0f) { ++bad; printf ("level %s %.3f\n", p.U->P.name.s, pk); } juce::MemoryBlock a, d; p.getStateInformation (a); Proc* q = new Proc(); q->setStateInformation (a.getData(), (int) a.getSize()); for (int i = 0; i < NT; ++i) if (std::abs (q->pv[i] - p.pv[i]) > 2e-5f * (def (i).hi - def (i).lo)) { ++bad; printf ("state %s %s %f %f\n", p.U->P.name.s, Par::pid (i).toRawUTF8(), (double) p.pv[i], (double) q->pv[i]); } for (int i = 0; i < NL * NLANE * NSTEP; ++i) { const int ln = (i / NSTEP), st = i % NSTEP; if (st < (int) p.pv[(ln / NLANE) * NP + P_MLEN + ln % NLANE] && std::abs (q->sv[i] - p.sv[i]) > .001f) { ++bad; printf ("steps %s\n", p.U->P.name.s); break; } } delete q; }
+    for (auto* x : p.pars) { if (x->getText (.3f, 50).isEmpty()) { ++bad; printf ("text %s\n", x->paramID.toRawUTF8()); } }
+    p.U->loadIdx (2); std::unique_ptr<juce::AudioProcessorEditor> e (p.createEditor()); e->setSize (1440, 820); auto* ed = static_cast<Edit*> (e.get()); for (int i = 0; i < 40; ++i) { m.clear(); if (i == 3) for (int k : { 57, 60, 64 }) m.addEvent (juce::MidiMessage::noteOn (1, k, .8f), 0); p.processBlock (b, m); }
+    const char* nm[] = { "play", "sound", "motion", "mod", "fx" }; for (int i = 0; i < 5; ++i) { p.U->page = i; ed->frame(); auto t = juce::Time::getMillisecondCounterHiRes(); auto im = e->createComponentSnapshot (e->getLocalBounds()); printf ("%s %.1f ms\n", nm[i], juce::Time::getMillisecondCounterHiRes() - t); if (c > 1) { juce::File f (juce::String (v[1]) + "/p_" + nm[i] + ".png"); f.deleteFile(); juce::FileOutputStream o (f); juce::PNGImageFormat().writeImageToStream (im, o); } }
+    printf ("problems: %d\n", bad); return bad;
+}

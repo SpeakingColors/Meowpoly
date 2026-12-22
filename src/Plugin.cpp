@@ -1,0 +1,124 @@
+// JUCE shell: hands MIDI, automation and the window over to the shared core.
+#include <juce_audio_utils/juce_audio_utils.h>
+#include "BinaryData.h"
+#define PURR_IMPL
+#include "../core/ui.h"
+#include <atomic>
+#include <memory>
+using namespace purr;
+
+struct Proc;
+struct Par : juce::AudioProcessorParameterWithID
+{
+    int idx; std::atomic<float>& v;
+    Par (int i, std::atomic<float>& a) : AudioProcessorParameterWithID (juce::ParameterID (pid (i), 1), pname (i)), idx (i), v (a) {}
+    static juce::String pid (int i) { return i < GB ? juce::String::charToString ((juce::juce_wchar) ('a' + i / NP)) + "_" + def (i).id.s : juce::String ("g_") + def (i).id.s; }
+    static juce::String pname (int i) { return i < GB ? juce::String::charToString ((juce::juce_wchar) ('A' + i / NP)) + " " + def (i).name.s : juce::String (def (i).name.s); }
+    float getValue() const override { return toN (def (idx), v.load (std::memory_order_relaxed)); }
+    void setValue (float n) override { v.store (toV (def (idx), n), std::memory_order_relaxed); }
+    float getDefaultValue() const override { return toN (def (idx), def (idx).def); }
+    juce::String getLabel() const override { return {}; }
+    int getNumSteps() const override { return stepped (def (idx)) ? (int) (def (idx).hi - def (idx).lo) + 1 : AudioProcessorParameter::getNumSteps(); }
+    bool isDiscrete() const override { return stepped (def (idx)); }
+    juce::String getText (float n, int) const override;
+    float getValueForText (const juce::String& t) const override { const auto& d = def (idx); if (d.ch) { auto l = juce::StringArray::fromTokens (d.ch, "|", {}); const int k = l.indexOf (t, true); if (k >= 0) return toN (d, d.lo + (float) k); } float x = t.getFloatValue(); if (d.unit == U_PCT || d.unit == U_BIP || d.unit == U_CTR) x *= .01f; return toN (d, x); }
+    Proc* proc = nullptr;
+};
+
+struct Proc : juce::AudioProcessor, Host
+{
+    std::atomic<float> pv[NT], sv[NL * NLANE * NSTEP]; std::vector<Par*> pars; std::unique_ptr<Engine> E; std::unique_ptr<Ui> U; juce::CriticalSection nameLock; Str<40> name; Str<16> cat; std::atomic<bool> loadReq { false }, stateNew { false }, panicReq { false }; std::atomic<int> width { 1200 };
+    struct Ev { int t, a; float x, y; }; juce::AbstractFifo fifo { 512 }; Ev evs[512]; Tele tele[3]; std::atomic<int> tw { 0 }; juce::SpinLock teleLock; juce::String files[Ui::NU]; std::function<void()> onReset; int lat = -1;
+
+    Proc() : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true))
+    {
+        tab(); U = std::make_unique<Ui>(); memset (tele, 0, sizeof (tele)); U->host = this; U->init(); tele[0] = U->T;
+        for (int i = 0; i < NT; ++i) { pv[i] = U->P.p[i]; auto* p = new Par (i, pv[i]); p->proc = this; pars.push_back (p); addParameter (p); }
+        takeSteps(); name = U->P.name; cat = U->P.cat; loadUser(); E = std::make_unique<Engine>(); loadReq = true;
+    }
+    // ----- files -----
+    static juce::File dir() { return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile (
+       #if JUCE_MAC
+        "Application Support/"
+       #endif
+        "Studio 87/Purrlyphony"); }
+    void loadUser() { auto l = dir().getChildFile ("presets").findChildFiles (juce::File::findFiles, false, "*.purr"); l.sort(); int i = 0; for (auto& f : l) { if (i >= Ui::NU) break; if (f.getSize() >= Ui::UT) continue; auto s = f.loadFileAsString(); if (s.isEmpty() || ! s.containsChar ('|')) continue; s.copyToUTF8 (Ui::ustore[i], Ui::UT); U->uon[i] = true; files[i++] = f.getFileName(); } auto j = juce::JSON::parse (dir().getChildFile ("settings.json")); if (j.isObject()) { U->theme = juce::jlimit (0, 2, (int) j["theme"]); U->tips = (bool) j["bubbles"]; } }
+    void saveUser (int i) override { auto d = dir().getChildFile ("presets"); d.createDirectory(); if (! U->uon[i]) { if (files[i].isNotEmpty()) d.getChildFile (files[i]).deleteFile(); files[i] = {}; return; } if (files[i].isEmpty()) { Str<40> n; Str<16> c; Ui::nameCat (Ui::ustore[i], n, c); auto b = juce::File::createLegalFileName (juce::String::fromUTF8 (n.s)).trim(); if (b.isEmpty()) b = "sound"; files[i] = d.getNonexistentChildFile (b, ".purr").getFileName(); } d.getChildFile (files[i]).replaceWithText (juce::String::fromUTF8 (Ui::ustore[i])); }
+    void prefs() override { auto* o = new juce::DynamicObject(); o->setProperty ("theme", U->theme); o->setProperty ("bubbles", U->tips); dir().createDirectory(); dir().getChildFile ("settings.json").replaceWithText (juce::JSON::toString (juce::var (o))); }
+    // ----- window to engine -----
+    void push (Ev e) { int a, b, c, d; fifo.prepareToWrite (1, a, b, c, d); if (b) evs[a] = e; else if (d) evs[c] = e; fifo.finishedWrite (b + d); }
+    void param (int i, float v) override { pars[(size_t) i]->setValueNotifyingHost (toN (def (i), v)); }
+    void gesture (int i, bool on) override { if (on) pars[(size_t) i]->beginChangeGesture(); else pars[(size_t) i]->endChangeGesture(); }
+    void step (int l, int a, int s, float v) override { sv[(l * NLANE + a) * NSTEP + s] = v; }
+    void takeSteps() { for (int i = 0; i < NL * NLANE * NSTEP; ++i) sv[i] = (&U->P.st[0][0][0])[i]; }
+    void patch() override { for (int i = 0; i < NT; ++i) pv[i] = U->P.p[i]; takeSteps(); { const juce::ScopedLock l (nameLock); name = U->P.name; cat = U->P.cat; } loadReq = true; updateHostDisplay (ChangeDetails().withParameterInfoChanged (false).withNonParameterStateChanged (true)); for (int i = 0; i < NT; ++i) if (auto* p = pars[(size_t) i]) p->sendValueChangedMessageToListeners (p->getValue()); }
+    void note (int n, float v) override { push ({ 0, n, v, 0 }); } void wheel (int k, float v) override { push ({ 1, k, v, 0 }); } void pad (int k, float x, float y) override { push ({ 2, k, x, y }); } void panic() override { panicReq = true; }
+    void url (int k) override { juce::URL (k ? "https://github.com/SpeakingColors" : "https://ko-fi.com/studio87").launchInDefaultBrowser(); } void copy (const char* t) override { juce::SystemClipboard::copyTextToClipboard (juce::String::fromUTF8 (t)); } void paste() override { auto s = juce::SystemClipboard::getTextFromClipboard(); U->pasted (s.toRawUTF8()); } void resetSize() override { if (onReset) onReset(); }
+    // called by the editor before each frame
+    void pull() { for (int i = 0; i < NT; ++i) U->P.p[i] = pv[i]; if (stateNew.exchange (false)) { for (int i = 0; i < NL * NLANE * NSTEP; ++i) (&U->P.st[0][0][0])[i] = sv[i]; const juce::ScopedLock l (nameLock); U->P.name = name; U->P.cat = cat; U->dirty = false; U->snap(); U->ub = U->uh; } const juce::SpinLock::ScopedLockType l (teleLock); U->T = tele[0]; }
+    // ----- audio -----
+    void prepareToPlay (double sr, int) override { Patch q; q.init(); for (int i = 0; i < NT; ++i) q.p[i] = pv[i]; for (int i = 0; i < NL * NLANE * NSTEP; ++i) (&q.st[0][0][0])[i] = sv[i]; E = std::make_unique<Engine>(); E->init ((float) sr); E->P = q; E->sync(); loadReq = false; lat = -1; const int n = E->latency(); lat = n; setLatencySamples (n); }
+    void releaseResources() override {} bool isBusesLayoutSupported (const BusesLayout& b) const override { return b.getMainOutputChannelSet() == juce::AudioChannelSet::stereo(); }
+    void midi (const juce::MidiMessage& m) { if (m.isNoteOn()) E->noteOn (m.getNoteNumber(), m.getFloatVelocity()); else if (m.isNoteOff()) E->noteOff (m.getNoteNumber()); else if (m.isPitchWheel()) E->pb = juce::jlimit (-1.f, 1.f, (float) (m.getPitchWheelValue() - 8192) / 8191.f); else if (m.isControllerOfType (1)) E->mw = (float) m.getControllerValue() / 127.f; else if (m.isSustainPedalOn()) E->pedal (true); else if (m.isSustainPedalOff()) E->pedal (false); else if (m.isChannelPressure()) E->at = (float) m.getChannelPressureValue() / 127.f; else if (m.isAftertouch()) E->at = (float) m.getAfterTouchValue() / 127.f; else if (m.isAllNotesOff() || m.isAllSoundOff()) E->panic(); }
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& mb) override
+    {
+        juce::ScopedNoDenormals nd; const int n = b.getNumSamples(); if (b.getNumChannels() < 2 || ! E->T.scope) { b.clear(); return; }
+        if (loadReq.exchange (false)) { for (auto& v : E->V) if (v.on) E->kill (v); for (int& x : E->nm) x = 0; for (int i = 0; i < NT; ++i) E->P.p[i] = pv[i].load (std::memory_order_relaxed); E->sync(); } else for (int i = 0; i < NT; ++i) { const float x = pv[i].load (std::memory_order_relaxed); if (x != E->P.p[i]) E->set (i, x); }
+        for (int i = 0; i < NL * NLANE * NSTEP; ++i) (&E->P.st[0][0][0])[i] = sv[i].load (std::memory_order_relaxed); if (panicReq.exchange (false)) E->panic();
+        { int a, c, d, e; fifo.prepareToRead (fifo.getNumReady(), a, c, d, e); auto go = [&] (const Ev& v) { if (v.t == 0) { if (v.x > 0) E->noteOn (v.a, v.x); else E->noteOff (v.a); } else if (v.t == 1) { if (v.a) E->mw = v.x; else E->pb = v.x; } else if (v.a == 1) { E->pdrag = true; E->px = v.x; E->py = v.y; } else { E->pdrag = false; E->padThrow (v.x, v.y); } }; for (int i = 0; i < c; ++i) go (evs[a + i]); for (int i = 0; i < e; ++i) go (evs[d + i]); fifo.finishedRead (c + e); }
+        E->hostBpm = 0; const bool was = E->hostPlay; E->hostPlay = false; if (auto* ph = getPlayHead()) if (auto p = ph->getPosition()) { if (auto t = p->getBpm()) E->hostBpm = (float) *t; E->hostPlay = p->getIsPlaying(); if (E->hostPlay) if (auto q = p->getPpqPosition()) E->song = *q; } if (was && ! E->hostPlay && E->nk == 0) for (auto& v : E->V) if (v.on && v.gate) E->rel (v);
+        float* L = b.getWritePointer (0); float* R = b.getWritePointer (1); int pos = 0; for (const auto m : mb) { const int t = juce::jlimit (pos, n, m.samplePosition); if (t > pos) { E->render (L + pos, R + pos, t - pos); pos = t; } midi (m.getMessage()); } if (pos < n) E->render (L + pos, R + pos, n - pos); mb.clear(); for (int c = 2; c < b.getNumChannels(); ++c) b.clear (c, 0, n);
+        { const juce::SpinLock::ScopedTryLockType l (teleLock); if (l.isLocked()) tele[0] = E->T; } const int x = E->latency(); if (x != lat) { lat = x; setLatencySamples (x); }
+    }
+    // ----- state -----
+    void getStateInformation (juce::MemoryBlock& m) override { auto q = std::make_unique<Patch>(); q->init(); for (int i = 0; i < NT; ++i) q->p[i] = pv[i]; for (int i = 0; i < NL * NLANE * NSTEP; ++i) (&q->st[0][0][0])[i] = sv[i]; { const juce::ScopedLock l (nameLock); q->name = name; q->cat = cat; } auto s = std::make_unique<Str<60000>>(); write (*q, *s); juce::ValueTree t ("Purrlyphony"); t.setProperty ("version", 1, nullptr); t.setProperty ("sound", juce::String::fromUTF8 (s->s), nullptr); t.setProperty ("width", width.load(), nullptr); juce::MemoryOutputStream o (m, false); t.writeToStream (o); }
+    void setStateInformation (const void* d, int n) override { auto t = juce::ValueTree::readFromData (d, (size_t) n); if (! t.hasType ("Purrlyphony")) return; auto q = std::make_unique<Patch>(); if (! parse (t["sound"].toString().toRawUTF8(), *q)) return; for (int i = 0; i < NT; ++i) pv[i] = q->p[i]; for (int i = 0; i < NL * NLANE * NSTEP; ++i) sv[i] = (&q->st[0][0][0])[i]; { const juce::ScopedLock l (nameLock); name = q->name; cat = q->cat; } width = juce::jlimit (720, 2880, (int) t.getProperty ("width", 1200)); loadReq = true; stateNew = true; }
+    const juce::String getName() const override { return "Purrlyphony"; } bool acceptsMidi() const override { return true; } bool producesMidi() const override { return false; } double getTailLengthSeconds() const override { return 20; } int getNumPrograms() override { return 1; } int getCurrentProgram() override { return 0; } void setCurrentProgram (int) override {} const juce::String getProgramName (int) override { return "Default"; } void changeProgramName (int, const juce::String&) override {} bool hasEditor() const override { return true; } juce::AudioProcessorEditor* createEditor() override;
+};
+juce::String Par::getText (float n, int) const { Str<28> o; static thread_local std::vector<float> a; a.resize (NT); const int b = idx < GB ? (idx / NP) * NP : 0; for (int i = 0; i < NP; ++i) a[(size_t) (b + i)] = proc->pv[b + i]; valText (idx, toV (def (idx), n), a.data(), o); return juce::String::fromUTF8 (o.s); }
+
+struct Edit : juce::AudioProcessorEditor, juce::Timer
+{
+    Proc& p; std::vector<u32> cmd; std::vector<char> txt; int n = 0, on = 0; std::vector<u32> old; std::vector<char> otx; juce::Image wood[2]; juce::Font f[3]; juce::ComponentBoundsConstrainer con; std::unique_ptr<juce::ResizableBorderComponent> bord;
+    static juce::Font mk (const char* d, int s) { return juce::Font (juce::Typeface::createSystemTypefaceFor (d, (size_t) s)); }
+    explicit Edit (Proc& q) : AudioProcessorEditor (&q), p (q), cmd (400000), txt (200000), old (400000), otx (200000), f { mk (BinaryData::BarlowCondensedSemiBold_ttf, BinaryData::BarlowCondensedSemiBold_ttfSize), mk (BinaryData::BarlowCondensedBold_ttf, BinaryData::BarlowCondensedBold_ttfSize), mk (BinaryData::JetBrainsMonoSemiBold_ttf, BinaryData::JetBrainsMonoSemiBold_ttfSize) }
+    {
+        wood[0] = juce::ImageCache::getFromMemory (BinaryData::woodleft_jpg, BinaryData::woodleft_jpgSize); wood[1] = juce::ImageCache::getFromMemory (BinaryData::woodright_jpg, BinaryData::woodright_jpgSize); p.U->cmd = cmd.data(); p.U->ccap = 399000; p.U->txt = txt.data(); p.U->tcap = 199000; setOpaque (true); setWantsKeyboardFocus (true);
+        con.setFixedAspectRatio ((double) UW / UH); con.setMinimumSize (720, 410); con.setMaximumSize (2880, 1640); setConstrainer (&con); setResizable (true, false); bord = std::make_unique<juce::ResizableBorderComponent> (this, &con); bord->setBorderThickness (juce::BorderSize<int> (6)); addAndMakeVisible (*bord); p.onReset = [this] { setSize (1200, 683); }; const int w = p.width; setSize (w, juce::roundToInt (w * (double) UH / UW)); frame(); startTimerHz (30);
+    }
+    ~Edit() override { stopTimer(); p.onReset = nullptr; p.U->cmd = nullptr; p.U->ccap = 0; p.U->tcap = 0; if (p.U->dragging) p.U->up (0, 0); }
+    void frame() { p.pull(); n = p.U->draw (juce::Time::getMillisecondCounterHiRes() * .001); } void timerCallback() override { if (! isShowing()) return; std::memcpy (old.data(), cmd.data(), sizeof (u32) * (size_t) n); std::memcpy (otx.data(), txt.data(), txt.size()); on = n; frame(); dirty(); }
+    // repaint only what changed since the last frame
+    static int len (const u32* u) { switch (*u) { case C_FILL: return 7; case C_STROKE: return 8; case C_POLY: return 5 + 2 * (int) u[1]; case C_TEXT: return 10; case C_CIRC: return 6; case C_ARC: return 8; case C_IMG: return 6; case C_CLIP: return 5; case C_UNCLIP: return 1; case C_GRAD: return 8; default: return 0; } }
+    static juce::Rectangle<float> box (const u32* u) { const float* d = reinterpret_cast<const float*> (u); switch (*u) { case C_FILL: case C_STROKE: case C_GRAD: case C_CLIP: return { d[1], d[2], d[3], d[4] }; case C_TEXT: return juce::Rectangle<float> (d[1], d[2], d[3], d[4]).expanded (8, 4); case C_CIRC: case C_ARC: return { d[1] - d[3], d[2] - d[3], 2 * d[3], 2 * d[3] }; case C_IMG: return { d[2], d[3], d[4], d[5] }; case C_POLY: { float a = 1e9f, b = 1e9f, c = -1e9f, e = -1e9f; for (u32 k = 0; k < u[1]; ++k) { a = juce::jmin (a, d[5 + 2 * k]); c = juce::jmax (c, d[5 + 2 * k]); b = juce::jmin (b, d[6 + 2 * k]); e = juce::jmax (e, d[6 + 2 * k]); } return { a, b, c - a, e - b }; } default: return {}; } }
+    void dirty()
+    {
+        if (n != on) { repaint(); return; } juce::RectangleList<int> r; const float k = (float) getWidth() / UW; int i = 0; while (i < n) { const u32* a = cmd.data() + i; const u32* b = old.data() + i; const int l = len (a); if (! l) break; if (*a != *b || (*a == C_POLY && a[1] != b[1])) { repaint(); return; } bool same; if (*a == C_TEXT) same = ! std::memcmp (a, b, 32) && a[9] == b[9] && ! std::memcmp (txt.data() + a[8], otx.data() + b[8], a[9]); else same = ! std::memcmp (a, b, sizeof (u32) * (size_t) l); if (! same) for (auto q : { box (a), box (b) }) r.add ((q.expanded (4) * k).getSmallestIntegerContainer().expanded (1)); i += l; } r.consolidate(); if (r.getNumRectangles() > 60) repaint (r.getBounds()); else for (auto& q : r) repaint (q);
+    }
+    void resized() override { bord->setBounds (getLocalBounds()); p.width = getWidth(); }
+    static juce::Colour C (u32 c) { return juce::Colour ((juce::uint32) c); }
+    void paint (juce::Graphics& g) override
+    {
+        g.fillAll (juce::Colours::black); g.addTransform (juce::AffineTransform::scale ((float) getWidth() / UW)); const u32* u = cmd.data(); const float* d = reinterpret_cast<const float*> (u); juce::Path q; int i = 0;
+        const auto cb = g.getClipBounds().toFloat().expanded (6); int depth = 0; while (i < n) { if (u[i] != C_CLIP && u[i] != C_UNCLIP && u[i] <= C_GRAD && u[i] && ! depth && ! box (u + i).expanded (6).intersects (cb)) { i += len (u + i); continue; } switch (u[i])
+        {
+            case C_FILL: g.setColour (C (u[i + 6])); if (d[i + 3] > 0 && d[i + 4] > 0) { if (d[i + 5] > 0) g.fillRoundedRectangle (d[i + 1], d[i + 2], d[i + 3], d[i + 4], juce::jmin (d[i + 5], d[i + 3] / 2, d[i + 4] / 2)); else g.fillRect (d[i + 1], d[i + 2], d[i + 3], d[i + 4]); } i += 7; break;
+            case C_STROKE: g.setColour (C (u[i + 6])); g.drawRoundedRectangle (d[i + 1], d[i + 2], d[i + 3], d[i + 4], d[i + 5], d[i + 7]); i += 8; break;
+            case C_POLY: { const int m = (int) u[i + 1], j = i + 5; q.clear(); q.startNewSubPath (d[j], d[j + 1]); for (int k = 1; k < m; ++k) q.lineTo (d[j + 2 * k], d[j + 2 * k + 1]); g.setColour (C (u[i + 2])); if (u[i + 4]) { q.closeSubPath(); g.fillPath (q); } else g.strokePath (q, juce::PathStrokeType (d[i + 3], juce::PathStrokeType::curved, juce::PathStrokeType::rounded)); i = j + 2 * m; break; }
+            case C_TEXT: { const u32 fl = u[i + 7], a = fl & 3; g.setColour (C (u[i + 6])); g.setFont (f[fl & 4 ? 2 : fl & 8 ? 1 : 0].withPointHeight (d[i + 5])); const juce::String s = juce::String::fromUTF8 (txt.data() + u[i + 8], (int) u[i + 9]); g.drawText (s, juce::Rectangle<float> (d[i + 1] - (a ? 6.f : 0.f), d[i + 2], d[i + 3] + (a == 1 ? 12.f : 6.f), d[i + 4]), a == 0 ? juce::Justification::centredLeft : a == 1 ? juce::Justification::centred : juce::Justification::centredRight, false); if (a == 2) {} i += 10; break; }
+            case C_CIRC: g.setColour (C (u[i + 4])); if (d[i + 5] > 0) g.drawEllipse (d[i + 1] - d[i + 3], d[i + 2] - d[i + 3], 2 * d[i + 3], 2 * d[i + 3], d[i + 5]); else g.fillEllipse (d[i + 1] - d[i + 3], d[i + 2] - d[i + 3], 2 * d[i + 3], 2 * d[i + 3]); i += 6; break;
+            case C_ARC: q.clear(); q.addCentredArc (d[i + 1], d[i + 2], d[i + 3], d[i + 3], 0, d[i + 4], d[i + 5], true); g.setColour (C (u[i + 6])); g.strokePath (q, juce::PathStrokeType (d[i + 7], juce::PathStrokeType::curved, juce::PathStrokeType::rounded)); i += 8; break;
+            case C_IMG: g.setOpacity (1); g.drawImage (wood[u[i + 1] & 1], juce::Rectangle<float> (d[i + 2], d[i + 3], d[i + 4], d[i + 5])); i += 6; break;
+            case C_CLIP: ++depth; g.saveState(); g.reduceClipRegion (juce::Rectangle<float> (d[i + 1], d[i + 2], d[i + 3], d[i + 4]).getSmallestIntegerContainer()); i += 5; break; case C_UNCLIP: --depth; g.restoreState(); ++i; break;
+            case C_GRAD: g.setGradientFill (juce::ColourGradient (C (u[i + 6]), 0, d[i + 2], C (u[i + 7]), 0, d[i + 2] + d[i + 4], false)); g.fillRoundedRectangle (d[i + 1], d[i + 2], d[i + 3], d[i + 4], d[i + 5]); i += 8; break; default: return;
+        } }
+    }
+    float s() const { return (float) UW / (float) juce::jmax (1, getWidth()); } static int md (const juce::MouseEvent& e) { return (e.mods.isShiftDown() ? 1 : 0) | (e.mods.isPopupMenu() ? 2 : 0); }
+    void mouseDown (const juce::MouseEvent& e) override { grabKeyboardFocus(); if (e.getNumberOfClicks() == 2 && ! e.mods.isPopupMenu()) { p.U->down (e.position.x * s(), e.position.y * s(), 0); p.U->dbl (e.position.x * s(), e.position.y * s()); } else p.U->down (e.position.x * s(), e.position.y * s(), md (e)); } void mouseDrag (const juce::MouseEvent& e) override { p.U->move (e.position.x * s(), e.position.y * s(), md (e)); } void mouseMove (const juce::MouseEvent& e) override { p.U->move (e.position.x * s(), e.position.y * s(), 0); } void mouseExit (const juce::MouseEvent&) override { if (! p.U->dragging) p.U->move (-99, -99, 0); } void mouseUp (const juce::MouseEvent& e) override { p.U->up (e.position.x * s(), e.position.y * s()); }
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override { if (std::abs (w.deltaY) > .001f) p.U->wheel (e.position.x * s(), e.position.y * s(), w.deltaY > 0 ? 1.f : -1.f, md (e)); }
+    bool keyPressed (const juce::KeyPress& k) override { const int c = k == juce::KeyPress::escapeKey ? 27 : k == juce::KeyPress::backspaceKey ? 8 : k == juce::KeyPress::returnKey ? 13 : (int) k.getTextCharacter(); return p.U->key (c); }
+};
+juce::AudioProcessorEditor* Proc::createEditor() { return new Edit (*this); }
+#ifndef PURR_TEST
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new Proc(); }
+#endif

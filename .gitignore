@@ -1,0 +1,4 @@
+build/
+buildw/
+__pycache__/
+*.wasm
