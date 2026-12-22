@@ -5,6 +5,7 @@
 #include "../core/ui.h"
 #include <atomic>
 #include <memory>
+#include <map>
 using namespace purr;
 
 struct Proc;
@@ -21,20 +22,55 @@ struct Par : juce::AudioProcessorParameterWithID
     int getNumSteps() const override { return stepped (def (idx)) ? (int) (def (idx).hi - def (idx).lo) + 1 : AudioProcessorParameter::getNumSteps(); }
     bool isDiscrete() const override { return stepped (def (idx)); }
     juce::String getText (float n, int) const override;
-    float getValueForText (const juce::String& t) const override { const auto& d = def (idx); if (d.ch) { auto l = juce::StringArray::fromTokens (d.ch, "|", {}); const int k = l.indexOf (t, true); if (k >= 0) return toN (d, d.lo + (float) k); } float x = t.getFloatValue(); if (d.unit == U_PCT || d.unit == U_BIP || d.unit == U_CTR) x *= .01f; return toN (d, x); }
-    Proc* proc = nullptr;
+    float getValueForText (const juce::String& t) const override { const auto& d = def (idx); if (d.unit == U_RACK) return rackText (t); if (d.ch) { auto l = juce::StringArray::fromTokens (d.ch, "|", {}); const int k = l.indexOf (t, true); if (k >= 0) return toN (d, d.lo + (float) k); } float x = t.getFloatValue(); if (d.unit == U_PCT || d.unit == U_BIP || d.unit == U_CTR) x *= .01f; return toN (d, x); }
+    Proc* proc = nullptr; const whisker::FxParamSpec* spec() const; float rackText (const juce::String& t) const;
 };
 
-struct Proc : juce::AudioProcessor, Host
+// The library of your own waves: every WAV in the waves folder. Shared by all copies of the plugin in a project.
+struct WaveLib
+{
+    juce::StringArray names; std::map<juce::String, juce::File> files; bool done = false, busy = false;
+    static WaveLib& get() { static WaveLib w; return w; }
+    static juce::String shorten (juce::String n) { n = n.replaceCharacter ('\\', '/').removeCharacters ("\"|\r\n"); while (n.getNumBytesAsUTF8() > 47) n = n.substring (1); return n; }
+    static WaveLib scan (const juce::File& d) { WaveLib w; auto l = d.findChildFiles (juce::File::findFiles, true, "*.wav"); l.sort(); for (auto& f : l) { if (w.names.size() >= Ui::NW) break; auto n = shorten (f.getRelativePathFrom (d).upToLastOccurrenceOf (".", false, false)); if (n.isEmpty() || w.files.count (n)) continue; w.files[n] = f; w.names.add (n); } w.done = true; return w; }
+    void take (WaveLib&& w) { *this = std::move (w); for (int i = 0; i < names.size(); ++i) Ui::wname[i].clr().a (names[i].toRawUTF8()); }
+};
+
+struct Proc : juce::AudioProcessor, Host, private juce::Timer
 {
     std::atomic<float> pv[NT], sv[NL * NLANE * NSTEP]; std::vector<Par*> pars; std::unique_ptr<Engine> E; std::unique_ptr<Ui> U; juce::CriticalSection nameLock; Str<40> name; Str<16> cat; std::atomic<bool> loadReq { false }, stateNew { false }, panicReq { false }; std::atomic<int> width { 1200 };
     struct Ev { int t, a; float x, y; }; juce::AbstractFifo fifo { 512 }; Ev evs[512]; Tele tele[3]; std::atomic<int> tw { 0 }; juce::SpinLock teleLock; juce::String files[Ui::NU]; std::function<void()> onReset; int lat = -1;
+    juce::CriticalSection svc; struct Mine { juce::String name; std::shared_ptr<const UTab> t; }; Mine mine[NL][NOSC]; std::vector<std::pair<juce::uint32, std::shared_ptr<const UTab>>> old; std::map<juce::String, juce::MemoryBlock> emb; Str<48> uw[NL][NOSC]; std::unique_ptr<juce::FileChooser> chooser; int teleN = 0;
 
     Proc() : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true))
     {
         tab(); U = std::make_unique<Ui>(); memset (tele, 0, sizeof (tele)); U->host = this; U->init(); tele[0] = U->T;
         for (int i = 0; i < NT; ++i) { pv[i] = U->P.p[i]; auto* p = new Par (i, pv[i]); p->proc = this; pars.push_back (p); addParameter (p); }
-        takeSteps(); name = U->P.name; cat = U->P.cat; loadUser(); E = std::make_unique<Engine>(); loadReq = true;
+        takeSteps(); name = U->P.name; cat = U->P.cat; loadUser(); E = std::make_unique<Engine>(); loadReq = true; startTimerHz (15);
+    }
+    ~Proc() override { stopTimer(); }
+    JUCE_DECLARE_WEAK_REFERENCEABLE (Proc)
+    // makes the effects and waves the sound asks for. Never on the audio thread
+    void timerCallback() override { service(); }
+    void service() { const juce::ScopedLock l (svc); if (! E || E->env.eng == nullptr) return; E->service ([this] (int i) { return pv[i].load (std::memory_order_relaxed); }); const auto t = juce::Time::getMillisecondCounter(); old.erase (std::remove_if (old.begin(), old.end(), [t] (auto& o) { return t - o.first > 3000; }), old.end()); }
+    static juce::File waveDir() { return dir().getChildFile ("waves"); }
+    bool waveBytes (const juce::String& n, juce::MemoryBlock& m) { auto e = emb.find (n); if (e != emb.end()) { m = e->second; return true; } auto& w = WaveLib::get(); auto i = w.files.find (n); auto f = i != w.files.end() ? i->second : waveDir().getChildFile (n + ".wav"); return f.existsAsFile() && f.getSize() < 64000000 && f.loadFileAsData (m); }
+    void applyWaves()
+    {
+        const juce::ScopedLock l (svc); for (int a = 0; a < NL; ++a) for (int o = 0; o < NOSC; ++o) { juce::String n; { const juce::ScopedLock k (nameLock); n = juce::String::fromUTF8 (uw[a][o].s); } auto& m = mine[a][o]; if (m.name != n || (n.isNotEmpty() && ! m.t)) { if (m.t) old.push_back ({ juce::Time::getMillisecondCounter(), m.t }); m.name = n; m.t = nullptr; if (n.isNotEmpty()) for (auto& r : mine) for (auto& q : r) if (&q != &m && q.name == n && q.t) m.t = q.t; juce::MemoryBlock b; if (! m.t && n.isNotEmpty() && waveBytes (n, b)) { RawWave r; if (readWav ((const u8*) b.getData(), b.getSize(), r)) m.t.reset (UTab::make (r, n.toRawUTF8())); if (m.t && b.getSize() < 12000000) emb[n] = b; } } if (E) E->ut[a][o].store (m.t.get(), std::memory_order_release); U->utb[a][o] = m.t.get(); }
+    }
+    void waves() override { { const juce::ScopedLock l (nameLock); for (int a = 0; a < NL; ++a) for (int o = 0; o < NOSC; ++o) uw[a][o] = U->P.uw[a][o]; } applyWaves(); updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true)); }
+    bool folders() override { return true; }
+    void rescan() { importWaves ({}); }
+    void importWaves (juce::Array<juce::File> in)
+    {
+        auto& w = WaveLib::get(); if (w.busy) { U->say ("Still reading waves, one moment"); return; } w.busy = true; const juce::WeakReference<Proc> me (this);
+        juce::Thread::launch ([in, me] { const auto d = waveDir(); d.createDirectory(); int ok = 0, no = 0; auto one = [&] (const juce::File& f, const juce::File& to) { juce::MemoryBlock b; RawWave r; if (f.getSize() < 64000000 && f.loadFileAsData (b) && readWav ((const u8*) b.getData(), b.getSize(), r)) { to.getParentDirectory().createDirectory(); if (f == to || f.copyFileTo (to)) { ++ok; return; } } ++no; }; for (auto& f : in) { if (f.isDirectory()) { for (auto& g : f.findChildFiles (juce::File::findFiles, true, "*.wav")) { if (ok >= Ui::NW) break; one (g, d.getChildFile (f.getFileName()).getChildFile (g.getRelativePathFrom (f))); } } else one (f, d.getChildFile (f.getFileName())); }
+            auto r = std::make_shared<WaveLib> (WaveLib::scan (d)); juce::MessageManager::callAsync ([r, me, ok, no, any = ! in.isEmpty()] { WaveLib::get().take (std::move (*r)); if (auto* p = me.get()) { p->U->nw = WaveLib::get().names.size(); if (any) { juce::String t (ok); t << (ok == 1 ? " wave added" : " waves added"); if (no) t << ", " << no << " could not be read"; p->U->say (t.toRawUTF8()); p->applyWaves(); } } }); });
+    }
+    void waveAdd (int k) override
+    {
+        if (k == 2) { waveDir().createDirectory(); waveDir().revealToUser(); return; } chooser = std::make_unique<juce::FileChooser> (k ? "Pick a folder with WAV files" : "Pick WAV files", juce::File::getSpecialLocation (juce::File::userMusicDirectory), "*.wav"); const juce::WeakReference<Proc> me (this); chooser->launchAsync (k ? juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories : juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::canSelectMultipleItems, [me] (const juce::FileChooser& c) { if (auto* p = me.get()) if (! c.getResults().isEmpty()) p->importWaves (c.getResults()); });
     }
     // ----- files -----
     static juce::File dir() { return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile (
@@ -51,13 +87,13 @@ struct Proc : juce::AudioProcessor, Host
     void gesture (int i, bool on) override { if (on) pars[(size_t) i]->beginChangeGesture(); else pars[(size_t) i]->endChangeGesture(); }
     void step (int l, int a, int s, float v) override { sv[(l * NLANE + a) * NSTEP + s] = v; }
     void takeSteps() { for (int i = 0; i < NL * NLANE * NSTEP; ++i) sv[i] = (&U->P.st[0][0][0])[i]; }
-    void patch() override { for (int i = 0; i < NT; ++i) pv[i] = U->P.p[i]; takeSteps(); { const juce::ScopedLock l (nameLock); name = U->P.name; cat = U->P.cat; } loadReq = true; updateHostDisplay (ChangeDetails().withParameterInfoChanged (false).withNonParameterStateChanged (true)); for (int i = 0; i < NT; ++i) if (auto* p = pars[(size_t) i]) p->sendValueChangedMessageToListeners (p->getValue()); }
+    void patch() override { for (int i = 0; i < NT; ++i) pv[i] = U->P.p[i]; takeSteps(); { const juce::ScopedLock l (nameLock); name = U->P.name; cat = U->P.cat; for (int a = 0; a < NL; ++a) for (int o = 0; o < NOSC; ++o) uw[a][o] = U->P.uw[a][o]; } service(); applyWaves(); loadReq = true; updateHostDisplay (ChangeDetails().withParameterInfoChanged (false).withNonParameterStateChanged (true)); for (int i = 0; i < NT; ++i) if (auto* p = pars[(size_t) i]) p->sendValueChangedMessageToListeners (p->getValue()); }
     void note (int n, float v) override { push ({ 0, n, v, 0 }); } void wheel (int k, float v) override { push ({ 1, k, v, 0 }); } void pad (int k, float x, float y) override { push ({ 2, k, x, y }); } void panic() override { panicReq = true; }
-    void url (int k) override { juce::URL (k ? "https://github.com/SpeakingColors/MeowPoly" : "https://ko-fi.com/studio87").launchInDefaultBrowser(); } void copy (const char* t) override { juce::SystemClipboard::copyTextToClipboard (juce::String::fromUTF8 (t)); } void paste() override { auto s = juce::SystemClipboard::getTextFromClipboard(); U->pasted (s.toRawUTF8()); } void resetSize() override { if (onReset) onReset(); }
+    void url (int k) override { juce::URL (k ? "https://github.com/SpeakingColors/Meowpoly" : "https://ko-fi.com/studio87").launchInDefaultBrowser(); } void copy (const char* t) override { juce::SystemClipboard::copyTextToClipboard (juce::String::fromUTF8 (t)); } void paste() override { auto s = juce::SystemClipboard::getTextFromClipboard(); U->pasted (s.toRawUTF8()); } void resetSize() override { if (onReset) onReset(); }
     // called by the editor before each frame
-    void pull() { for (int i = 0; i < NT; ++i) U->P.p[i] = pv[i]; if (stateNew.exchange (false)) { for (int i = 0; i < NL * NLANE * NSTEP; ++i) (&U->P.st[0][0][0])[i] = sv[i]; const juce::ScopedLock l (nameLock); U->P.name = name; U->P.cat = cat; U->dirty = false; U->snap(); U->ub = U->uh; } const juce::SpinLock::ScopedLockType l (teleLock); U->T = tele[0]; }
+    void pull() { for (int i = 0; i < NT; ++i) U->P.p[i] = pv[i]; if (stateNew.exchange (false)) { for (int i = 0; i < NL * NLANE * NSTEP; ++i) (&U->P.st[0][0][0])[i] = sv[i]; const juce::ScopedLock l (nameLock); U->P.name = name; U->P.cat = cat; for (int a = 0; a < NL; ++a) for (int o = 0; o < NOSC; ++o) U->P.uw[a][o] = uw[a][o]; U->dirty = false; U->snap(); U->ub = U->uh; } const juce::SpinLock::ScopedLockType l (teleLock); U->T = tele[0]; U->nw = WaveLib::get().names.size(); }
     // ----- audio -----
-    void prepareToPlay (double sr, int) override { Patch q; q.init(); for (int i = 0; i < NT; ++i) q.p[i] = pv[i]; for (int i = 0; i < NL * NLANE * NSTEP; ++i) (&q.st[0][0][0])[i] = sv[i]; E = std::make_unique<Engine>(); E->init ((float) sr); E->P = q; E->sync(); loadReq = false; lat = -1; const int n = E->latency(); lat = n; setLatencySamples (n); }
+    void prepareToPlay (double sr, int) override { Patch q; q.init(); for (int i = 0; i < NT; ++i) q.p[i] = pv[i]; for (int i = 0; i < NL * NLANE * NSTEP; ++i) (&q.st[0][0][0])[i] = sv[i]; { const juce::ScopedLock l (svc); E = std::make_unique<Engine>(); E->init ((float) sr); E->P = q; E->sync(); } service(); applyWaves(); loadReq = false; lat = -1; const int n = E->latency(); lat = n; setLatencySamples (n); }
     void releaseResources() override {} bool isBusesLayoutSupported (const BusesLayout& b) const override { return b.getMainOutputChannelSet() == juce::AudioChannelSet::stereo(); }
     void midi (const juce::MidiMessage& m) { if (m.isNoteOn()) E->noteOn (m.getNoteNumber(), m.getFloatVelocity()); else if (m.isNoteOff()) E->noteOff (m.getNoteNumber()); else if (m.isPitchWheel()) E->pb = juce::jlimit (-1.f, 1.f, (float) (m.getPitchWheelValue() - 8192) / 8191.f); else if (m.isControllerOfType (1)) E->mw = (float) m.getControllerValue() / 127.f; else if (m.isSustainPedalOn()) E->pedal (true); else if (m.isSustainPedalOff()) E->pedal (false); else if (m.isChannelPressure()) E->at = (float) m.getChannelPressureValue() / 127.f; else if (m.isAftertouch()) E->at = (float) m.getAfterTouchValue() / 127.f; else if (m.isAllNotesOff() || m.isAllSoundOff()) E->panic(); }
     void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& mb) override
@@ -68,22 +104,25 @@ struct Proc : juce::AudioProcessor, Host
         { int a, c, d, e; fifo.prepareToRead (fifo.getNumReady(), a, c, d, e); auto go = [&] (const Ev& v) { if (v.t == 0) { if (v.x > 0) E->noteOn (v.a, v.x); else E->noteOff (v.a); } else if (v.t == 1) { if (v.a) E->mw = v.x; else E->pb = v.x; } else if (v.a == 1) { E->pdrag = true; E->px = v.x; E->py = v.y; } else { E->pdrag = false; E->padThrow (v.x, v.y); } }; for (int i = 0; i < c; ++i) go (evs[a + i]); for (int i = 0; i < e; ++i) go (evs[d + i]); fifo.finishedRead (c + e); }
         E->hostBpm = 0; const bool was = E->hostPlay; E->hostPlay = false; if (auto* ph = getPlayHead()) if (auto p = ph->getPosition()) { if (auto t = p->getBpm()) E->hostBpm = (float) *t; E->hostPlay = p->getIsPlaying(); if (E->hostPlay) if (auto q = p->getPpqPosition()) E->song = *q; } if (was && ! E->hostPlay && E->nk == 0) for (auto& v : E->V) if (v.on && v.gate) E->rel (v);
         float* L = b.getWritePointer (0); float* R = b.getWritePointer (1); int pos = 0; for (const auto m : mb) { const int t = juce::jlimit (pos, n, m.samplePosition); if (t > pos) { E->render (L + pos, R + pos, t - pos); pos = t; } midi (m.getMessage()); } if (pos < n) E->render (L + pos, R + pos, n - pos); mb.clear(); for (int c = 2; c < b.getNumChannels(); ++c) b.clear (c, 0, n);
-        { const juce::SpinLock::ScopedTryLockType l (teleLock); if (l.isLocked()) tele[0] = E->T; } const int x = E->latency(); if (x != lat) { lat = x; setLatencySamples (x); }
+        if ((teleN += n) >= 700) { teleN = 0; const juce::SpinLock::ScopedTryLockType l (teleLock); if (l.isLocked()) tele[0] = E->T; } const int x = E->latency(); if (x != lat) { lat = x; setLatencySamples (x); }
     }
     // ----- state -----
-    void getStateInformation (juce::MemoryBlock& m) override { auto q = std::make_unique<Patch>(); q->init(); for (int i = 0; i < NT; ++i) q->p[i] = pv[i]; for (int i = 0; i < NL * NLANE * NSTEP; ++i) (&q->st[0][0][0])[i] = sv[i]; { const juce::ScopedLock l (nameLock); q->name = name; q->cat = cat; } auto s = std::make_unique<Str<60000>>(); write (*q, *s); juce::ValueTree t ("MeowPoly"); t.setProperty ("version", 1, nullptr); t.setProperty ("sound", juce::String::fromUTF8 (s->s), nullptr); t.setProperty ("width", width.load(), nullptr); juce::MemoryOutputStream o (m, false); t.writeToStream (o); }
-    void setStateInformation (const void* d, int n) override { auto t = juce::ValueTree::readFromData (d, (size_t) n); if (! t.hasType ("MeowPoly")) return; auto q = std::make_unique<Patch>(); if (! parse (t["sound"].toString().toRawUTF8(), *q)) return; for (int i = 0; i < NT; ++i) pv[i] = q->p[i]; for (int i = 0; i < NL * NLANE * NSTEP; ++i) sv[i] = (&q->st[0][0][0])[i]; { const juce::ScopedLock l (nameLock); name = q->name; cat = q->cat; } width = juce::jlimit (720, 2880, (int) t.getProperty ("width", 1200)); loadReq = true; stateNew = true; }
+    void getStateInformation (juce::MemoryBlock& m) override { auto q = std::make_unique<Patch>(); q->init(); for (int i = 0; i < NT; ++i) q->p[i] = pv[i]; for (int i = 0; i < NL * NLANE * NSTEP; ++i) (&q->st[0][0][0])[i] = sv[i]; { const juce::ScopedLock l (nameLock); q->name = name; q->cat = cat; for (int a = 0; a < NL; ++a) for (int o = 0; o < NOSC; ++o) q->uw[a][o] = uw[a][o]; } auto s = std::make_unique<Str<60000>>(); write (*q, *s); juce::ValueTree t ("MeowPoly"); t.setProperty ("version", 1, nullptr); t.setProperty ("sound", juce::String::fromUTF8 (s->s), nullptr); t.setProperty ("width", width.load(), nullptr); { const juce::ScopedLock k (svc); juce::ValueTree w ("waves"); juce::StringArray seen; for (auto& r : mine) for (auto& z : r) if (z.name.isNotEmpty() && ! seen.contains (z.name) && emb.count (z.name)) { seen.add (z.name); juce::ValueTree c ("wave"); c.setProperty ("name", z.name, nullptr); c.setProperty ("data", juce::var (emb[z.name]), nullptr); w.appendChild (c, nullptr); } if (w.getNumChildren()) t.appendChild (w, nullptr); } juce::MemoryOutputStream o (m, false); t.writeToStream (o); }
+    void setStateInformation (const void* d, int n) override { auto t = juce::ValueTree::readFromData (d, (size_t) n); if (! t.hasType ("MeowPoly")) return; { const juce::ScopedLock k (svc); for (auto c : t.getChildWithName ("waves")) if (auto* b = c["data"].getBinaryData()) emb[c["name"].toString()] = *b; } auto q = std::make_unique<Patch>(); if (! parse (t["sound"].toString().toRawUTF8(), *q)) return; for (int i = 0; i < NT; ++i) pv[i] = q->p[i]; for (int i = 0; i < NL * NLANE * NSTEP; ++i) sv[i] = (&q->st[0][0][0])[i]; { const juce::ScopedLock l (nameLock); for (int a = 0; a < NL; ++a) for (int o = 0; o < NOSC; ++o) uw[a][o] = q->uw[a][o]; name = q->name; cat = q->cat; } width = juce::jlimit (720, 2880, (int) t.getProperty ("width", 1200)); service(); applyWaves(); loadReq = true; stateNew = true; }
     const juce::String getName() const override { return "MeowPoly"; } bool acceptsMidi() const override { return true; } bool producesMidi() const override { return false; } double getTailLengthSeconds() const override { return 20; } int getNumPrograms() override { return 1; } int getCurrentProgram() override { return 0; } void setCurrentProgram (int) override {} const juce::String getProgramName (int) override { return "Default"; } void changeProgramName (int, const juce::String&) override {} bool hasEditor() const override { return true; } juce::AudioProcessorEditor* createEditor() override;
 };
-juce::String Par::getText (float n, int) const { Str<28> o; static thread_local std::vector<float> a; a.resize (NT); const int b = idx < GB ? (idx / NP) * NP : 0; for (int i = 0; i < NP; ++i) a[(size_t) (b + i)] = proc->pv[b + i]; valText (idx, toV (def (idx), n), a.data(), o); return juce::String::fromUTF8 (o.s); }
+const whisker::FxParamSpec* Par::spec() const { const int k = idx < GB ? (idx % NP - P_INS) % RN : (idx - GB - G_RK) % RN, ty = rnd (proc->pv[idx - k]); return ty < 1 || k - R_P >= modSpec (ty).np ? nullptr : &modSpec (ty).ps[k - R_P]; }
+float Par::rackText (const juce::String& t) const { const auto* s = spec(); if (! s) return 0; for (int i = 0; i < s->nItems; ++i) if (t.equalsIgnoreCase (s->items[i])) return specN (*s, s->mn + (float) i); if (t.equalsIgnoreCase ("on")) return 1; float x = t.getFloatValue(); if (t.containsIgnoreCase ("khz")) x *= 1000; if (t.containsChar ('%') && ! *s->unit) x *= .01f; return specN (*s, x); }
+juce::String Par::getText (float n, int) const { Str<28> o; static thread_local std::vector<float> a; a.resize (NT); const int b = idx < GB ? (idx / NP) * NP : 0; for (int i = 0; i < NP; ++i) a[(size_t) (b + i)] = proc->pv[b + i]; if (def (idx).unit == U_RACK) { const int k = idx < GB ? (idx % NP - P_INS) % RN : (idx - GB - G_RK) % RN; a[(size_t) (idx - k)] = proc->pv[idx - k]; } valText (idx, toV (def (idx), n), a.data(), o); return juce::String::fromUTF8 (o.s); }
 
-struct Edit : juce::AudioProcessorEditor, juce::Timer
+struct Edit : juce::AudioProcessorEditor, juce::FileDragAndDropTarget, juce::Timer
 {
+    bool isInterestedInFileDrag (const juce::StringArray&) override { return true; } void filesDropped (const juce::StringArray& f, int, int) override { juce::Array<juce::File> a; for (auto& x : f) a.add (juce::File (x)); p.importWaves (a); }
     Proc& p; std::vector<u32> cmd; std::vector<char> txt; int n = 0, on = 0; std::vector<u32> old; std::vector<char> otx; juce::Image wood[2]; juce::Font f[3]; juce::ComponentBoundsConstrainer con; std::unique_ptr<juce::ResizableBorderComponent> bord;
     static juce::Font mk (const char* d, int s) { return juce::Font (juce::Typeface::createSystemTypefaceFor (d, (size_t) s)); }
     explicit Edit (Proc& q) : AudioProcessorEditor (&q), p (q), cmd (400000), txt (200000), old (400000), otx (200000), f { mk (BinaryData::BarlowCondensedSemiBold_ttf, BinaryData::BarlowCondensedSemiBold_ttfSize), mk (BinaryData::BarlowCondensedBold_ttf, BinaryData::BarlowCondensedBold_ttfSize), mk (BinaryData::JetBrainsMonoSemiBold_ttf, BinaryData::JetBrainsMonoSemiBold_ttfSize) }
     {
-        wood[0] = juce::ImageCache::getFromMemory (BinaryData::woodleft_jpg, BinaryData::woodleft_jpgSize); wood[1] = juce::ImageCache::getFromMemory (BinaryData::woodright_jpg, BinaryData::woodright_jpgSize); p.U->cmd = cmd.data(); p.U->ccap = 399000; p.U->txt = txt.data(); p.U->tcap = 199000; setOpaque (true); setWantsKeyboardFocus (true);
+        wood[0] = juce::ImageCache::getFromMemory (BinaryData::woodleft_jpg, BinaryData::woodleft_jpgSize); wood[1] = juce::ImageCache::getFromMemory (BinaryData::woodright_jpg, BinaryData::woodright_jpgSize); p.U->cmd = cmd.data(); p.U->ccap = 399000; p.U->txt = txt.data(); p.U->tcap = 199000; if (! WaveLib::get().done && Proc::waveDir().isDirectory()) p.rescan(); setOpaque (true); setWantsKeyboardFocus (true);
         con.setFixedAspectRatio ((double) UW / UH); con.setMinimumSize (720, 410); con.setMaximumSize (2880, 1640); setConstrainer (&con); setResizable (true, false); bord = std::make_unique<juce::ResizableBorderComponent> (this, &con); bord->setBorderThickness (juce::BorderSize<int> (6)); addAndMakeVisible (*bord); p.onReset = [this] { setSize (1200, 683); }; const int w = p.width; setSize (w, juce::roundToInt (w * (double) UH / UW)); frame(); startTimerHz (30);
     }
     ~Edit() override { stopTimer(); p.onReset = nullptr; p.U->cmd = nullptr; p.U->ccap = 0; p.U->tcap = 0; if (p.U->dragging) p.U->up (0, 0); }

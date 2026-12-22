@@ -73,7 +73,7 @@ struct Waves
         for (int i = 1, j = 0; i < n; ++i) { int b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { float t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
         for (int len = 2; len <= n; len <<= 1)
         {
-            const int h = len / 2; static float wr[2048], wi[2048]; for (int k = 0; k < h; ++k) { wr[k] = cs ((float) k / (float) len); wi[k] = sn ((float) k / (float) len); }
+            const int h = len / 2; static float wr[4096], wi[4096]; for (int k = 0; k < h; ++k) { wr[k] = cs ((float) k / (float) len); wi[k] = sn ((float) k / (float) len); }
             for (int i = 0; i < n; i += len) for (int k = 0; k < h; ++k) { const float xr = re[i + k + h] * wr[k] - im[i + k + h] * wi[k], xi = re[i + k + h] * wi[k] + im[i + k + h] * wr[k]; re[i + k + h] = re[i + k] - xr; im[i + k + h] = im[i + k] - xi; re[i + k] += xr; im[i + k] += xi; }
         }
     }

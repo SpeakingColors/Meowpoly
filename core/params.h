@@ -12,7 +12,7 @@ struct PDef { Str<14> id; Str<30> name; const char* tip = ""; const char* ch = n
 enum { NL = 4, NOSC = 4, NENV = 4, NLFO = 5, NSLOT = 12, NPROC = 4, NLANE = 6, NSTEP = 32, EQN = 8, NRK = 8, NINS = 2, RPN = 38, RN = RPN + 2 };
 enum RackF { R_TYPE, R_ON, R_P };
 enum EqF { Q_ON, Q_TY, Q_F, Q_G, Q_Q, Q_DY, Q_TH, Q_DG, Q_SA, Q_AM, QN_ };
-enum OscF { O_ON, O_TYPE, O_WAVE, O_SUB, O_OCT, O_SEMI, O_FINE, O_SHAPE, O_TONE, O_PHASE, O_SYNC, O_FMS, O_FMA, O_LVL, O_PAN, O_AB, O_RAT, O_FEG, O_FDC, ON_ };
+enum OscF { O_ON, O_TYPE, O_WAVE, O_SUB, O_OCT, O_SEMI, O_FINE, O_SHAPE, O_TONE, O_PHASE, O_HSYN, O_FMS, O_FMA, O_LVL, O_PAN, O_AB, O_RAT, O_FEG, O_FDC, ON_ };
 enum FltF { F_ON, F_TYPE, F_CUT, F_RES, F_DRV, F_MORPH, F_KEY, F_ENV, F_VEL, F_LFO, FN_ };
 enum EnvF { E_DLY, E_ATT, E_HLD, E_DEC, E_SUS, E_REL, E_CRV, E_LOOP, E_VEL, EN_ };
 enum LfoF { L_SHP, L_RATE, L_SYNC, L_FADE, L_PHS, L_KEY, L_SKEW, LN_ };
@@ -98,7 +98,7 @@ struct Table
             S (O_SHAPE, "shp", "Shape", 0, 1, 0, LIN, U_PCT, true, "Wave: pulse width or wave morph. Table and Mine: position in the table. Shape: how hard the curve is driven. FM: how strong the operators modulate. Drag the display sideways too.");
             S (O_TONE, "ton", "Tone", 0, 1, 0.5f, LIN, U_PCT, true, "Wave: blend of the two waves, or detune for Twin, Rub and Supersaw. Table and Mine: warp amount. Shape: offset, adds even harmonics. FM: feedback, from smooth to rough. Drag the display up and down too.");
             S (O_PHASE, "pha", "Phase", 0, 1, 0, LIN, U_DEG, false, "Start phase. All the way left runs free like analog, anything above restarts the wave at that point on every note.");
-            S (O_SYNC, "syn", "Sync to", 0, 4, 0, CHOICE, U_CH, false, "Hard sync: this wave restarts each time the chosen oscillator completes a cycle.", "Off|Osc 1|Osc 2|Osc 3|Osc 4");
+            S (O_HSYN, "syn", "Sync to", 0, 4, 0, CHOICE, U_CH, false, "Hard sync: this wave restarts each time the chosen oscillator completes a cycle.", "Off|Osc 1|Osc 2|Osc 3|Osc 4");
             S (O_FMS, "fms", "FM from", 0, 6, 0, CHOICE, U_CH, false, "Cross modulation: which source bends this oscillator's pitch at audio speed.", "Off|Osc 1|Osc 2|Osc 3|Osc 4|Noise|Self");
             S (O_FMA, "fma", "FM amount", 0, 1, 0, SQR, U_PCT, true, "Cross modulation depth. It goes through zero, so the note stays in tune.");
             S (O_LVL, "lvl", "Level", 0, 1, 0.75f, SQR, U_DB, true, "Level into the filters.");
