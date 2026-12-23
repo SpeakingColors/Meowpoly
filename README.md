@@ -18,7 +18,8 @@ Free, open source four layer poly synth by Studio 87. VST3, CLAP and standalone 
 - Layer Rotate: every key plays the next layer
 - Physics pad: throw a ball, it moves the sound
 - Arp, 8 macros, 28 shared reverbs, limiter, undo, search for sounds and controls, random sounds
-- Opens KORG multi/poly sound files (.mpperf) and rebuilds them with its own parts
+- Opens KORG multi/poly sound files (.mpperf) and rebuilds them with its own parts, and can write sounds as such files again
+- Up to 256 voices, light on the processor, big sounds can use several cores
 - Every effect has a live picture you can drag in
 - 156 factory sounds: hard dance leads, basses, plucks, pads, keys, screeches
 

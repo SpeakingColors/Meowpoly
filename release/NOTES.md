@@ -1,6 +1,14 @@
-MeowPoly, test build 0.6.0. Four layer poly synth, VST3, CLAP, Audio Unit and standalone, 156 sounds, 75 filter models, FM matrix, your own waves, 8 band dynamic EQ and a rack with 61 effects.
+MeowPoly, test build 0.7.0. Four layer poly synth, VST3, CLAP, Audio Unit and standalone, 156 sounds, 75 filter models, FM matrix, your own waves, 8 band dynamic EQ and a rack with 61 effects.
 
-New in 0.6.0
+New in 0.7.0
+- Much lighter. Voices are worked out side by side, so the average sound needs about half the processor time of before, and a voice of a very big sound about a quarter. The sound itself is unchanged, checked against recordings of the version before
+- Up to 256 voices instead of 64 (Voices, in AMP AND VOICE). Big sounds that ran into the old limit no longer lose notes
+- Big sounds can share the work between a few processor cores. Automatic, or pick ONE CORE in SETTINGS
+- Effects and reverbs fall asleep when nothing reaches them
+- SAVE FOR MULTI/POLY in SOUNDS: writes a sound as a .mpperf file for the KORG multi/poly plugin. It needs any file you exported from your own multi/poly as a frame, and lists what could not go along (our effects, FM matrix and wavetables stay here). New, not tried in multi/poly itself yet
+- Automation of Voices has to be drawn again. Saved projects and sounds are not affected
+
+New in 0.6.0 (was not released on its own)
 - Every effect has a live picture. Drag the dots, splits and bands right inside it, the knobs sit under it. Grey is the sound before the effect, colour is after. BIG opens a layer effect in the whole window
 - MASTER FILTER on the FX page: low pass, high pass, band pass, notch and formant, with slopes of 6, 12, 18, 24, 36, 48, 60, 72, 84 and 96 dB per octave. The high and low pass bands of the master EQ have the same slopes
 - Opens KORG multi/poly sounds (.mpperf): SOUNDS, OPEN MULTI/POLY FILE, or drop the file on the window. Rebuilt with MeowPoly's own oscillators, filters and effects, with a list of what is different. Close, not identical

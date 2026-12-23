@@ -12,7 +12,7 @@ namespace whisker {
 constexpr int kBlock = 32;
 inline const double kSyncDiv[13] = {0, 4, 2, 1, .5, .25, .125, 2.0 / 3, 1.0 / 3, 1.0 / 6, 1.5, .75, .375};
 struct Rng { uint64_t s = 0x9E3779B97F4A7C15ull; double next() { s ^= s << 13; s ^= s >> 7; s ^= s << 17; return (double)(s >> 11) * (1.0 / 9007199254740992.0); } double bi() { return next() * 2 - 1; } };
-inline Rng gRng;
+inline thread_local Rng gRng;
 struct Track { float l[kBlock] = {}, r[kBlock] = {}; };
 struct Engine { double curPitch = 60; struct { Track tk[8]; } S; };   // what the voice modules need to know about the synth
 inline double fxN(const FxParamSpec& s, double v) { return s.kind == PK::Exp ? std::log(std::max(v, (double)s.mn) / s.mn) / std::log((double)s.mx / s.mn) : (v - s.mn) / ((s.mx - s.mn) != 0 ? (s.mx - s.mn) : 1.0); }

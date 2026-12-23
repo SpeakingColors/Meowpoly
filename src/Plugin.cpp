@@ -4,11 +4,30 @@
 #include "BinaryData.h"
 #define PURR_IMPL
 #include "../core/ui.h"
+#include "Crew.h"
 #include <atomic>
 #include <memory>
 #include <map>
 using namespace purr;
 
+// helper threads for big sounds. Only used when the system grants them the same priority as audio, so they can never hold it up
+struct Helpers
+{
+    struct T : juce::Thread
+    {
+        purr::CrewPool& c; int i; Helpers& o; T (purr::CrewPool& q, int k, Helpers& h) : Thread ("MeowPoly voices"), c (q), i (k), o (h) {}
+        void run() override { juce::ScopedNoDenormals nd; juce::WorkgroupToken token; c.work (i, [&] { juce::AudioWorkgroup g; { const juce::SpinLock::ScopedLockType l (o.wl); g = o.wg; } g.join (token); }); }
+    };
+    purr::CrewPool crew; juce::OwnedArray<T> th; juce::AudioWorkgroup wg; juce::SpinLock wl;
+    ~Helpers() { close(); }
+    void close() { crew.size.store (0); crew.quit(); for (auto* t : th) t->stopThread (2000); th.clear(); }
+    void open (double sr, int block)
+    {
+        close(); const int n = juce::jlimit (0, 4, juce::SystemStats::getNumPhysicalCpus() - 1); if (n < 1) return; crew.open (0); int ok = 0;
+        for (int i = 0; i < n; ++i) { auto* t = th.add (new T (crew, i, *this)); if (! t->startRealtimeThread (juce::Thread::RealtimeOptions{}.withPriority (8).withApproximateAudioProcessingTime (juce::jmax (32, block), sr > 0 ? sr : 48000.0))) { th.removeLast(); break; } ++ok; }
+        crew.size.store (ok);
+    }
+};
 struct Proc;
 struct Par : juce::AudioProcessorParameterWithID
 {
@@ -105,7 +124,7 @@ struct Proc : juce::AudioProcessor, Host, private juce::Timer
         "Application Support/"
        #endif
         "Studio 87/MeowPoly"); }
-    void loadUser() { { auto old = dir().getSiblingFile ("Purrlyphony"); if (! dir().exists() && old.isDirectory()) old.copyDirectoryTo (dir()); } auto l = dir().getChildFile ("presets").findChildFiles (juce::File::findFiles, false, "*.purr"); l.sort(); auto j = juce::JSON::parse (dir().getChildFile ("settings.json")); auto pl = juce::JSON::parse (dir().getChildFile ("places.json")); auto put = [&] (const juce::File& f, int i) { if (f.getSize() >= Ui::UT) return false; auto s = f.loadFileAsString(); if (! s.containsChar ('|')) return false; s.copyToUTF8 (Ui::ustore[i], Ui::UT); U->uon[i] = true; files[i] = f.getFileName(); return true; }; juce::Array<juce::File> rest; for (auto& f : l) { const int i = (int) pl.getProperty (juce::Identifier ("s" + juce::String::toHexString (f.getFileName().hashCode64())), -1); if (i < 0 || i >= Ui::NU || U->uon[i] || ! put (f, i)) rest.add (f); } int i = 0; for (auto& f : rest) { while (i < Ui::NU && U->uon[i]) ++i; if (i >= Ui::NU) break; put (f, i); } if (rest.size()) places(); if (j.isObject()) { U->theme = juce::jlimit (0, 2, (int) j["theme"]); U->tips = (bool) j["bubbles"]; U->gpu = juce::jlimit (0, 2, (int) j["drawing"]); } }
+    void loadUser() { { auto old = dir().getSiblingFile ("Purrlyphony"); if (! dir().exists() && old.isDirectory()) old.copyDirectoryTo (dir()); } auto l = dir().getChildFile ("presets").findChildFiles (juce::File::findFiles, false, "*.purr"); l.sort(); auto j = juce::JSON::parse (dir().getChildFile ("settings.json")); auto pl = juce::JSON::parse (dir().getChildFile ("places.json")); auto put = [&] (const juce::File& f, int i) { if (f.getSize() >= Ui::UT) return false; auto s = f.loadFileAsString(); if (! s.containsChar ('|')) return false; s.copyToUTF8 (Ui::ustore[i], Ui::UT); U->uon[i] = true; files[i] = f.getFileName(); return true; }; juce::Array<juce::File> rest; for (auto& f : l) { const int i = (int) pl.getProperty (juce::Identifier ("s" + juce::String::toHexString (f.getFileName().hashCode64())), -1); if (i < 0 || i >= Ui::NU || U->uon[i] || ! put (f, i)) rest.add (f); } int i = 0; for (auto& f : rest) { while (i < Ui::NU && U->uon[i]) ++i; if (i >= Ui::NU) break; put (f, i); } if (rest.size()) places(); if (j.isObject()) { U->theme = juce::jlimit (0, 2, (int) j["theme"]); U->tips = (bool) j["bubbles"]; U->gpu = juce::jlimit (0, 2, (int) j["drawing"]); U->one = (bool) j["onecore"]; oneCore = U->one; } juce::MemoryBlock fr; if (frameFile().existsAsFile() && frameFile().getSize() < 8000000 && frameFile().loadFileAsData (fr)) U->frame.assign ((const char*) fr.getData(), fr.getSize()); }
     // which place each of your sounds sits in, so automation and program changes keep finding it
     void places() { auto* o = new juce::DynamicObject(); for (int i = 0; i < Ui::NU; ++i) if (U->uon[i] && files[i].isNotEmpty()) o->setProperty ("s" + juce::String::toHexString (files[i].hashCode64()), i); dir().createDirectory(); dir().getChildFile ("places.json").replaceWithText (juce::JSON::toString (juce::var (o))); }
     void saveUser (int i) override { saveUserFile (i); places(); }
@@ -113,8 +132,11 @@ struct Proc : juce::AudioProcessor, Host, private juce::Timer
     juce::String ffiles[Ui::NFU]; static juce::File fxDir() { return dir().getChildFile ("fx presets"); }
     void loadFx() { auto l = fxDir().findChildFiles (juce::File::findFiles, false, "*.purrfx"); l.sort(); int i = 0; for (auto& f : l) { if (i >= Ui::NFU) break; if (f.getSize() >= Ui::FXT) continue; auto s = f.loadFileAsString(); if (! s.containsChar ('|')) continue; s.copyToUTF8 (Ui::fstore[i], Ui::FXT); U->fon[i] = true; ffiles[i++] = f.getFileName(); } }
     void saveFx (int i) override { auto d = fxDir(); d.createDirectory(); if (ffiles[i].isNotEmpty()) d.getChildFile (ffiles[i]).deleteFile(); ffiles[i] = {}; if (! U->fon[i]) return; Str<40> n; Str<16> c; Ui::nameCat (Ui::fstore[i], n, c); auto b = juce::File::createLegalFileName (juce::String (c.s).replaceCharacter (':', ' ') + " " + juce::String::fromUTF8 (n.s)).trim(); ffiles[i] = d.getNonexistentChildFile (b, ".purrfx").getFileName(); d.getChildFile (ffiles[i]).replaceWithText (juce::String::fromUTF8 (Ui::fstore[i])); }
-    void prefs() override { auto* o = new juce::DynamicObject(); o->setProperty ("theme", U->theme); o->setProperty ("bubbles", U->tips); o->setProperty ("drawing", U->gpu); dir().createDirectory(); dir().getChildFile ("settings.json").replaceWithText (juce::JSON::toString (juce::var (o))); if (onDraw) onDraw(); } std::function<void()> onDraw; std::atomic<int> view[2] { -1, -1 };
-    bool openMp (const juce::File& f) { juce::MemoryBlock b; if (f.getSize() > 8000000 || ! f.loadFileAsData (b)) { U->say ("This file could not be read"); return false; } return U->openMp ((const u8*) b.getData(), (int) b.getSize()); }
+    void prefs() override { auto* o = new juce::DynamicObject(); o->setProperty ("theme", U->theme); o->setProperty ("bubbles", U->tips); o->setProperty ("drawing", U->gpu); o->setProperty ("onecore", U->one); oneCore = U->one; dir().createDirectory(); dir().getChildFile ("settings.json").replaceWithText (juce::JSON::toString (juce::var (o))); if (onDraw) onDraw(); } std::function<void()> onDraw; std::atomic<int> view[2] { -1, -1 };
+    // files for multi/poly: the last one that was opened is kept here as a frame for saving
+    static juce::File frameFile() { return dir().getChildFile ("multipoly frame.mpperf"); }
+    void saveFile (const char* n, const u8* d, int k) override { auto m = std::make_shared<juce::MemoryBlock> (d, (size_t) k); chooser = std::make_unique<juce::FileChooser> ("Save for KORG multi/poly", juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (juce::String::fromUTF8 (n)), "*.mpperf"); const juce::WeakReference<Proc> w (this); chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting, [w, m] (const juce::FileChooser& c) { auto* p = w.get(); if (! p) return; auto f = c.getResult(); if (f == juce::File()) { p->U->dlg = 0; return; } if (! f.withFileExtension ("mpperf").replaceWithData (m->getData(), m->getSize())) { p->U->dlg = 0; p->U->say ("The file could not be written"); } }); }
+    bool openMp (const juce::File& f) { juce::MemoryBlock b; if (f.getSize() > 8000000 || ! f.loadFileAsData (b)) { U->say ("This file could not be read"); return false; } if (! U->openMp ((const u8*) b.getData(), (int) b.getSize())) return false; dir().createDirectory(); frameFile().replaceWithData (b.getData(), b.getSize()); return true; }
     // ----- window to engine -----
     void push (Ev e) { int a, b, c, d; fifo.prepareToWrite (1, a, b, c, d); if (b) evs[a] = e; else if (d) evs[c] = e; fifo.finishedWrite (b + d); }
     void param (int i, float v) override { pars[(size_t) i]->setValueNotifyingHost (toN (def (i), v)); }
@@ -127,13 +149,13 @@ struct Proc : juce::AudioProcessor, Host, private juce::Timer
     // called by the editor before each frame
     void pull() { for (int i = 0; i < NT; ++i) U->P.p[i] = pv[i]; for (int i = 0; i < NL * NLANE * NSTEP; ++i) (&U->P.st[0][0][0])[i] = sv[i]; if (stateNew.exchange (false)) { { const int k = uiPre.exchange (-1); if (k >= 0) U->curPre = k; } const juce::ScopedLock l (nameLock); U->P.name = name; U->P.cat = cat; for (int a = 0; a < NL; ++a) for (int o = 0; o < NOSC; ++o) U->P.uw[a][o] = uw[a][o]; U->dirty = false; U->fxForget(); U->snap(); U->ub = U->uh; } const juce::SpinLock::ScopedLockType l (teleLock); U->T = tele[0]; U->nw = WaveLib::get().names.size(); }
     // ----- audio -----
-    void prepareToPlay (double sr, int) override { Patch q; q.init(); for (int i = 0; i < NT; ++i) q.p[i] = pv[i]; for (int i = 0; i < NL * NLANE * NSTEP; ++i) (&q.st[0][0][0])[i] = sv[i]; { const juce::ScopedLock l (svc); E = std::make_unique<Engine>(); E->init ((float) sr); E->P = q; E->sync(); } service(); applyWaves(); loadReq = false; lat = -1; const int n = E->latency(); lat = n; setLatencySamples (n); }
-    void releaseResources() override {} bool isBusesLayoutSupported (const BusesLayout& b) const override { return b.getMainOutputChannelSet() == juce::AudioChannelSet::stereo(); }
+    void prepareToPlay (double sr, int bl) override { help.open (sr, bl); Patch q; q.init(); for (int i = 0; i < NT; ++i) q.p[i] = pv[i]; for (int i = 0; i < NL * NLANE * NSTEP; ++i) (&q.st[0][0][0])[i] = sv[i]; { const juce::ScopedLock l (svc); E = std::make_unique<Engine>(); E->init ((float) sr); E->P = q; E->sync(); } service(); applyWaves(); loadReq = false; lat = -1; const int n = E->latency(); lat = n; setLatencySamples (n); }
+    void releaseResources() override {} Helpers help; std::atomic<bool> oneCore { false }; void audioWorkgroupContextChanged (const juce::AudioWorkgroup& w) override { { const juce::SpinLock::ScopedLockType l (help.wl); help.wg = w; } ++help.crew.epoch; }   // comes in on the audio thread bool isBusesLayoutSupported (const BusesLayout& b) const override { return b.getMainOutputChannelSet() == juce::AudioChannelSet::stereo(); }
     void midi (const juce::MidiMessage& m) { const auto* d = m.getRawData(); const int n = m.getRawDataSize(); if (n > 0 && d[0] >= 0x80 && d[0] < 0xf0) { if ((d[0] & 0xf0) == 0xc0) { snd->want = bank == 0 ? juce::jmin (NFACT - 1, (int) d[1]) : bank == 1 ? juce::jmin (NFACT - 1, 128 + d[1]) : SoundPar::USER + (bank == 3 ? 128 : 0) + d[1]; return; } if ((d[0] & 0xf0) == 0xb0 && d[1] == 0) bank = juce::jmin (3, (int) d[2]); } if (n > 0 && d[0] >= 0x80 && d[0] < 0xf0) E->midi (d[0], n > 1 ? d[1] : 0, n > 2 ? d[2] : 0); }
     void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& mb) override
     {
         juce::ScopedNoDenormals nd; const int n = b.getNumSamples(); if (b.getNumChannels() < 2 || ! E->T.scope) { b.clear(); return; }
-        if (isNonRealtime()) follow(); E->view[0] = view[0].load (std::memory_order_relaxed); E->view[1] = view[1].load (std::memory_order_relaxed);
+        if (isNonRealtime()) follow(); E->crew = oneCore.load (std::memory_order_relaxed) || help.crew.size.load (std::memory_order_relaxed) == 0 ? nullptr : &help.crew; E->view[0] = view[0].load (std::memory_order_relaxed); E->view[1] = view[1].load (std::memory_order_relaxed);
         if (loadReq.exchange (false)) { for (auto& v : E->V) if (v.on) E->kill (v); for (int& x : E->nm) x = 0; for (int i = 0; i < NT; ++i) E->P.p[i] = pv[i].load (std::memory_order_relaxed); E->sync(); } else for (int i = 0; i < NT; ++i) { const float x = pv[i].load (std::memory_order_relaxed); if (x != E->P.p[i]) E->set (i, x); }
         for (int i = 0; i < NL * NLANE * NSTEP; ++i) (&E->P.st[0][0][0])[i] = sv[i].load (std::memory_order_relaxed); if (panicReq.exchange (false)) E->panic();
         { int a, c, d, e; fifo.prepareToRead (fifo.getNumReady(), a, c, d, e); auto go = [&] (const Ev& v) { if (v.t == 0) { if (v.x > 0) E->noteOn (v.a, v.x); else E->noteOff (v.a); } else if (v.t == 1) { if (v.a) E->mw = v.x; else E->pb = v.x; } else if (v.a == 1) { E->pdrag = true; E->px = v.x; E->py = v.y; } else { E->pdrag = false; E->padThrow (v.x, v.y); } }; for (int i = 0; i < c; ++i) go (evs[a + i]); for (int i = 0; i < e; ++i) go (evs[d + i]); fifo.finishedRead (c + e); }

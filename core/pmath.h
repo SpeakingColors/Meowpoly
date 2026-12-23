@@ -12,7 +12,11 @@ inline int   imx (int a, int b) { return a > b ? a : b; }
 inline float cl (float x, float a, float b) { return x < a ? a : (x > b ? b : x); }
 inline int   icl (int x, int a, int b) { return x < a ? a : (x > b ? b : x); }
 inline float fab (float x) { return __builtin_fabsf (x); }
+#if defined (__SSE2__) && ! defined (__SSE4_1__)
+inline float flo (float x) { if (! (__builtin_fabsf (x) < 8388608.f)) return x; const float t = (float) (int) x; return t - (t > x ? 1.f : 0.f); }   // the plain PC build has no floor instruction, a library call is slow
+#else
 inline float flo (float x) { return __builtin_floorf (x); }
+#endif
 inline float sq (float x) { return __builtin_sqrtf (x); }
 inline float fr (float x) { return x - flo (x); }
 inline int   rnd (float x) { return (int) flo (x + 0.5f); }

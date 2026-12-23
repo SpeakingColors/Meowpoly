@@ -77,27 +77,36 @@ struct LayerFx
 
 struct Reverb
 {
-    enum { N = 8, SZ = 1 << 14 }; float m[N][SZ], am[2][4][2048], pm[2][1 << 15]; DL l[N], ap[2][4], pd[2]; OP lp[N], hp[N], sh; float ph = 0, sr = 48000, sp = 0, gm[SZ]; DL g; Sm sz, tn, mo, pre; float last[N] {};
+    enum { N = 8, SZ = 1 << 14 }; float m[N][SZ], am[2][4][2048], pm[2][1 << 15]; DL l[N], ap[2][4], pd[2]; OP sh; float ph = 0, sr = 48000, sp = 0, gm[SZ]; DL g; Sm sz, tn, mo, pre; int quiet = 1 << 28; k4::F zl[2] {}, zh[2] {};
     void init (float s) { sr = s; for (int i = 0; i < N; ++i) l[i].init (m[i], SZ); for (int k = 0; k < 2; ++k) { for (int i = 0; i < 4; ++i) ap[k][i].init (am[k][i], 2048); pd[k].init (pm[k], 1 << 15); } g.init (gm, SZ); }
     void run (const float* iL, const float* iR, float* oL, float* oR, int n, const float* G)
     {
+        float in = 0; for (int i = 0; i < n; ++i) in = mx (in, mx (fab (iL[i]), fab (iR[i]))); if (in > 1e-7f) quiet = 0; if (quiet > (int) (sr * 12)) { for (int i = 0; i < n; ++i) oL[i] = oR[i] = 0; return; } float pk = 0;   // asleep until something is sent here
         const int ty = rnd (G[G_REVT]); static const float base[4] = { 1.f, .62f, .34f, 1.12f }, len[N] = { 29.7f, 37.1f, 41.1f, 43.7f, 53.3f, 59.9f, 67.7f, 73.1f }; static const float al[4] = { 4.77f, 3.59f, 12.73f, 9.31f };
-        const float r = sr / 1000 * base[ty], rt = (ty == 2 ? .12f : .2f) * ex2 (G[G_REVS] * (ty == 2 ? 4.f : 6.64f)), a = opA (900 * ex2 (G[G_REVD] * 4.2f), sr), ha = opA (ty == 2 ? 180.f : 120.f, sr), k1 = 1 - ex (-1.f / (.05f * sr)); float gg[N]; for (int i = 0; i < N; ++i) gg[i] = db2g (-60 * len[i] * base[ty] * .001f / rt);
+        const float r = sr / 1000 * base[ty], rt = (ty == 2 ? .12f : .2f) * ex2 (G[G_REVS] * (ty == 2 ? 4.f : 6.64f)), a = opA (900 * ex2 (G[G_REVD] * 4.2f), sr), ha = opA (ty == 2 ? 180.f : 120.f, sr), k1 = 1 - ex (-1.f / (.05f * sr)); k4::F gv[2], ln[2]; for (int i = 0; i < N; ++i) { ln[i / 4][i & 3] = len[i]; gv[i / 4][i & 3] = db2g (-60 * len[i] * base[ty] * .001f / rt); }
         for (int i = 0; i < n; ++i)
         {
             const float pdl = pre.go (G[G_REVP] * sr + 1, k1 * .3f), md = mo.go (G[G_REVMOD], k1); pd[0].put (iL[i]); pd[1].put (iR[i]); float x[2] = { pd[0].rd (pdl), pd[1].rd (pdl) };
             const float df = ty == 1 ? .7f : .62f; for (int k = 0; k < 2; ++k) for (int j = 0; j < 4; ++j) { const float d = ap[k][j].at (imn (2040, (int) (al[j] * sr / 1000 * (k ? 1.07f : 1) * (ty == 2 ? .6f : 1)))); const float v = x[k] - d * df; ap[k][j].put (v); x[k] = v * df + d; }
-            ph = fr (ph + .37f / sr); float s = 0, v[N]; for (int j = 0; j < N; ++j) { const float d = mn (len[j] * r + md * sr * .0006f * sn (ph * (float) (1 + j % 3) + (float) j * .13f), SZ - 8.f); v[j] = lp[j].lp (l[j].rd (d), a); v[j] -= hp[j].lp (v[j], ha); v[j] *= gg[j]; s += v[j]; } s *= .25f;
+            ph = fr (ph + .37f / sr); float s = 0, v[N]; const float mm = md * sr * .0006f;
+            for (int q = 0; q < 2; ++q)
+            {   // four lines at a time
+                const int j = q * 4; static const k4::F mu[2] = { { 1, 2, 3, 1 }, { 2, 3, 1, 2 } }, of[2] = { { 0, .13f, .26f, .39f }, { .52f, .65f, .78f, .91f } }; const k4::F d = k4::mn (ln[q] * r + mm * k4::sn (ph * mu[q] + of[q]), SZ - 8.f); const k4::I di = k4::toI (d); const k4::F f = d - k4::toF (di); k4::F y[4];
+                for (int e = 0; e < 4; ++e) { const DL& D = l[j + e]; const int p = D.w - di[e]; for (int z = 0; z < 4; ++z) y[z][e] = D.b[(p + 1 - z) & D.mask]; }
+                const k4::F x = k4::rd4 (y, f); zl[q] += a * (x - zl[q]); zh[q] += ha * (zl[q] - zh[q]); const k4::F o = (zl[q] - zh[q]) * gv[q]; for (int e = 0; e < 4; ++e) { v[j + e] = o[e]; s += o[e]; }
+            }
+            s *= .25f;
             float add = 0; if (ty == 3) { g.put (s * 2); const float L = sr * .06f; sp = fr (sp + 1.f / L); for (int q = 0; q < 2; ++q) { const float p = fr (sp + q * .5f); add += g.rd ((1 - p) * L + 4) * (.5f - .5f * cs (p)); } add = th (add * .3f); }
             for (int j = 0; j < N; ++j) l[j].put (v[j] - s + ((j & 1) ? x[1] : x[0]) * .35f + add * .5f);
-            oL[i] = (v[0] - v[2] + v[4] - v[6]) * .9f; oR[i] = (v[1] - v[3] + v[5] - v[7]) * .9f;
+            oL[i] = (v[0] - v[2] + v[4] - v[6]) * .9f; oR[i] = (v[1] - v[3] + v[5] - v[7]) * .9f; for (int j = 0; j < N; ++j) pk = mx (pk, fab (v[j]));
         }
+        if (in <= 1e-7f && pk < 1e-7f) quiet += n; else quiet = 0;
     }
 };
 struct Limiter
 {   // 1.5 ms look-ahead, smooth gain, ceiling -0.3 dB
-    enum { M = 512 }; float b[2][M] {}, hold[M] {}; int w = 0, la = 72; float gn = 1, z = 1, rel = 0, gr = 0; void init (float sr) { la = imn (M - 1, (int) (sr * .0015f)); rel = 1 - ex (-1.f / (.09f * sr)); for (float& h : hold) h = 1; gn = z = 1; }
-    float s = 0; void run (float& l, float& r) { const float p = mx (fab (l), fab (r)), t = p > .92f ? .92f / p : 1.f; b[0][w] = l; b[1][w] = r; hold[w] = t; float m = 1; for (int i = 0; i <= la; ++i) m = mn (m, hold[(w - i) & (M - 1)]); gn = m < gn ? m : gn + rel * (m - gn); z += (3.5f / (float) la) * (gn - z); const int q = (w - la) & (M - 1); l = lim (b[0][q] * z); r = lim (b[1][q] * z); w = (w + 1) & (M - 1); gr = z; }
+    enum { M = 512 }; float b[2][M] {}, hold[M] {}; int w = 0, la = 72; float gn = 1, z = 1, rel = 0, gr = 0; int dq[M], dh = 0, dt = 0, now = 0; void init (float sr) { la = imn (M - 1, (int) (sr * .0015f)); rel = 1 - ex (-1.f / (.09f * sr)); for (float& h : hold) h = 1; gn = z = 1; w = dh = dt = now = 0; }
+    float s = 0; void run (float& l, float& r) { const float p = mx (fab (l), fab (r)), t = p > .92f ? .92f / p : 1.f; b[0][w] = l; b[1][w] = r; hold[w] = t; while (dt != dh && hold[dq[(dt - 1) & (M - 1)] & (M - 1)] >= t) --dt; dq[dt++ & (M - 1)] = now; while (now - dq[dh & (M - 1)] > la) ++dh; if (dh >= M) { dh -= M; dt -= M; } const float m = hold[dq[dh & (M - 1)] & (M - 1)]; if (++now >= 1 << 30) { for (int i = dh; i != dt; ++i) dq[i & (M - 1)] -= 1 << 29; now -= 1 << 29; } gn = m < gn ? m : gn + rel * (m - gn); z += (3.5f / (float) la) * (gn - z); const int q = (w - la) & (M - 1); l = lim (b[0][q] * z); r = lim (b[1][q] * z); w = (w + 1) & (M - 1); gr = z; }
     static float lim (float x) { const float a = fab (x); if (a < .9f) return x; const float y = .9f + .066f * th ((a - .9f) / .066f); return x < 0 ? -y : y; }
 };
 }

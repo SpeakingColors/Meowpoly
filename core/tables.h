@@ -3,6 +3,7 @@
 #include "params.h"
 namespace purr
 {
+enum { BLK_ = 16 };   // samples per control step
 struct Waves
 {
     enum { NTAB = 24, NFR = 16, NMIP = 9, SZ0 = 4096 };
