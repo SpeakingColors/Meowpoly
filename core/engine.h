@@ -11,7 +11,7 @@ namespace purr
 enum { BLK = 16, POOL = 96, SCN = 8192 };
 struct Patch { float p[NT]; float st[NL][NLANE][NSTEP]; Str<40> name; Str<16> cat; Str<48> uw[NL][NOSC];
     void init() { for (int i = 0; i < NT; ++i) p[i] = def (i).def; for (int l = 0; l < NL; ++l) { if (l) p[l * NP + P_LON] = 0; for (int a = 0; a < NLANE; ++a) for (int s = 0; s < NSTEP; ++s) st[l][a][s] = a == 0 ? 1.f : 0.f; } for (auto& l : uw) for (auto& o : l) o.clr(); name.clr().a ("Init"); cat.clr().a ("Init"); } };
-struct Tele { float pk[2], rm[2], gr, padX, padY, env[NL][NENV], lfo[NL][NLFO], cut[NL][2], step[NL], lay[NL], bpm, load; int voices, held, rot, scopeW; float scope[SCN], scopeR[SCN], sgr[NRK], eqd[EQN], bsl[4]; u8 keys[128]; int mpe; };
+struct Tele { float pk[2], rm[2], gr, padX, padY, env[NL][NENV], lfo[NL][NLFO], cut[NL][2], step[NL], lay[NL], bpm, load; int voices, held, rot, scopeW; float scope[SCN], scopeR[SCN], sgr[NRK], eqd[EQN], bsl[4]; u8 keys[128]; int mpe; signed char stp[NL][NLANE]; };
 
 struct FS { float z[6] {}; };
 struct FC { float g = 0, dg = 0, res = 0, mor = 0, drv = 1, cmp = 1; int ty = 0; bool on = false; float hz = 1000; };
@@ -78,7 +78,7 @@ struct Engine
     RSlot rk[NRK], ins[NL][NINS], tub[NL], rvx; whisker::FxEnv env; whisker::Engine we; MasterEq meq; BandSat bsat; whisker::VFilt vfl[POOL][2]; std::atomic<const UTab*> ut[NL][NOSC] {}; float tp[NL][RN] {}, rvp[RN] {};
     float sr = 48000; Patch P; float S[NL][NP], G[G_N]; Voice V[POOL]; LayerFx fx[NL]; Reverb rev; Limiter lim; Tele T; Rng rng; float hb[24]; float hist[NL][2][96] {}; float dcx[NL][2] {}, dcy[NL][2] {}; float gl[NL][2] {}, gs[NL] {}, gvol = 0;
     u32 idc = 0; int rotC = 0, adv[NL] {}; float lph[NL][NLFO] {}; float lsrc[NL][NSRC] {}; float gof[G_N] {}, gtar[G_N] {}; bool gon[G_N] {}; short gix[G_N] {}; int ngx = 0; int nmx[NL] { NSLOT, NSLOT, NSLOT, NSLOT };   // how many matrix slots are in use
-    float mw = 0, at = 0, pb = 0, mac[8] {}; double song = 0; float hostBpm = 0; bool hostPlay = false; bool ped = false; float oL[BLK], oR[BLK]; int oPos = BLK;
+    float mw = 0, at = 0, pb = 0, mwz = 0, atz = 0, pbz = 0, sldz = 0, mac[8] {}; double song = 0; float hostBpm = 0; bool hostPlay = false; bool ped = false; float oL[BLK], oR[BLK]; int oPos = BLK;
     struct Key { int n; float v; bool down, sus; int ch, raw; } keys[64]; int nk = 0; int mono[NL][32], nm[NL] {}; float px = .5f, py = .5f, pvx = 0, pvy = 0; bool pdrag = false; int arpPos = 0, arpNotes[4] { -1, -1, -1, -1 }; double arpT = 0; float arpOff = 0; bool arpRun = false; int arpDir = 1; float loadA = 0;
 
     // MPE: every note sits on its own channel and brings its own bend, press and slide. Channel 0 here means "not MPE"
@@ -87,10 +87,10 @@ struct Engine
     void midi (int st, int a, int b)
     {
         const int t = st & 0xf0, c = st & 15; a &= 127; b &= 127; if (t == 0x90 && b == 0) t_off (a, c); else if (t == 0x80) t_off (a, c);
-        else if (t == 0x90) { if (c && ! seen) { bool o = false; for (int i = 0; i < nk; ++i) o |= keys[i].down && keys[i].raw && keys[i].raw != c; if ((cfl[c] & 3) == 3 || o) seen = true; } noteOn (a, (float) b / 127.f, member (c) ? c : 0); for (int i = 0; i < nk; ++i) if (keys[i].n == a && keys[i].ch == (member (c) ? c : 0)) keys[i].raw = c; }
+        else if (t == 0x90) { if (c && ! seen) { bool o = false; for (int i = 0; i < nk; ++i) o |= keys[i].down && keys[i].raw && keys[i].raw != c; if ((cfl[c] & 3) == 3 || o) seen = true; } rawCh = c; noteOn (a, (float) b / 127.f, member (c) ? c : 0); }
         else if (t == 0xe0) { cb[c] = cl (((float) (b * 128 + a) - 8192) / 8191.f, -1, 1); cfl[c] |= 1; if (! member (c)) pb = cb[c]; }
         else if (t == 0xd0) { ca[c] = (float) a / 127.f; cfl[c] |= 2; if (! member (c)) at = ca[c]; }
-        else if (t == 0xa0) { const int k = member (c) ? c : 0; for (auto& v : V) if (v.on && v.gate && v.key == a && v.ch == k) v.pa = (float) b / 127.f; }
+        else if (t == 0xa0) { const int k = member (c) ? c : 0; for (int i = 0; i < nf; ++i) if (fin[i].n == a && fin[i].ch == k) for (auto& v : V) if (v.on && v.gate && v.ch == k) for (int j = 0; j < fin[i].no; ++j) if (v.key == fin[i].out[j]) v.pa = (float) b / 127.f; }
         else if (t == 0xb0) switch (a)
         {
             case 1: mw = (float) b / 127.f; break; case 74: cs74[c] = (float) b / 127.f; cfl[c] |= 2; if (! member (c)) sld = cs74[c] * 2 - 1; break; case 64: pedal (b >= 64); break; case 120: case 123: panic(); break;
@@ -99,30 +99,58 @@ struct Engine
             default: break;
         }
     }
-    void t_off (int n, int c) { const int k = member (c) ? c : 0; bool f = false; for (int i = 0; i < nk; ++i) f |= keys[i].n == n && keys[i].ch == k; noteOff (n, f ? k : 0); }
+    void t_off (int n, int c) { const int k = member (c) ? c : 0; bool f = false; for (int i = 0; i < nf; ++i) f |= fin[i].n == n && fin[i].ch == k; noteOff (n, f ? k : 0); }
     void init (float rate)
     {
-        tab(); waves().init(); sr = rate; memset (&T, 0, sizeof (T)); for (auto& f : fx) f.init (sr); env.sr = sr; env.eng = &we; meq.init (sr); bsat.init (sr); rev.init (sr); lim.init (sr); for (auto& v : V) v = Voice(); nk = 0; for (int& x : nm) x = 0; memset (hist, 0, sizeof (hist));
+        tab(); waves().init(); sr = rate; memset (&T, 0, sizeof (T)); for (auto& f : fx) f.init (sr); env.sr = sr; env.eng = &we; meq.init (sr); bsat.init (sr); rev.init (sr); lim.init (sr); for (auto& v : V) v = Voice(); nk = nf = np = 0; memset (cnt, 0, sizeof (cnt)); mwz = pbz = atz = sldz = 0; for (int& x : nm) x = 0; memset (hist, 0, sizeof (hist));
         float s = 0; for (int i = 0; i < 24; ++i) { const float k = (float) (2 * i + 1), w = .42f + .5f * cs (k / 96) + .08f * cs (k / 48); hb[i] = w * (i & 1 ? -1.f : 1.f) / (PI * k); s += 2 * hb[i]; } for (float& h : hb) h *= .5f / s; P.init(); sync(); oPos = BLK; }
     void sync() { for (int l = 0; l < NL; ++l) memcpy (S[l], P.p + l * NP, sizeof (float) * NP); memcpy (G, P.p + GB, sizeof (float) * G_N); for (int i = 0; i < 8; ++i) mac[i] = G[G_MAC + i]; px = G[G_PX]; py = G[G_PY]; pvx = pvy = 0; }
-    void load (const Patch& q) { for (auto& v : V) if (v.on) kill (v); const float keep = P.p[GB + G_BPM]; P = q; P.p[GB + G_BPM] = keep; for (int& x : nm) x = 0; sync(); }
+    void load (const Patch& q) { for (auto& v : V) if (v.on) kill (v); const float keep = P.p[GB + G_BPM]; P = q; P.p[GB + G_BPM] = keep; for (int l = 0; l < NL; ++l) nm[l] = 0, vmw[l] = -1; sync(); }
     // window thread (or before audio starts): makes the effect modules the sound asks for
     template <class F> void service (F val) { auto g = [&] (int i) { return rnd (val (i)); }; for (int i = 0; i < NRK; ++i) rk[i].want (g (GB + G_RK + i * RN), &env); const int vb = mods().back[whisker::FX_verb], tb = mods().back[whisker::FX_purrvc]; for (int l = 0; l < NL; ++l) { const bool on = g (l * NP + P_LON); for (int i = 0; i < NINS; ++i) ins[l][i].want (on ? g (l * NP + P_INS + i * RN) : 0, &env); tub[l].want (on && g (l * NP + P_PRET) > 7 ? tb : 0, &env); } rvx.want (g (GB + G_REVT) > 3 ? vb : 0, &env); }
     void service() { service ([this] (int i) { return P.p[i]; }); }
-    void set (int i, float v) { if (i >= 0 && i < NT) { P.p[i] = v; if (i == GB + G_ARPL && v < .5f) unlatch(); if (i == GB + G_ARP) { arpKill(); arpRun = false; if (v < .5f) {} else for (auto& w : V) if (w.on && w.gate) rel (w); } } }
+    void set (int i, float v) { if (i >= 0 && i < NT) { P.p[i] = v; if (i == GB + G_ARPL && v < .5f) unlatch(); if (i == GB + G_ARP) { arpKill(); arpRun = false; if (v >= .5f) { for (int& x : nm) x = 0; for (auto& w : V) if (w.on && w.gate) rel (w); if (nk) { arpRun = true; arpT = 0; arpPos = 0; arpDir = 1; } } } } }
     void kill (Voice& v) { v.steal = true; v.gate = false; }
     void rel (Voice& v) { v.gate = false; for (auto& e : v.e) e.off(); }
-    void panic() { nk = 0; ped = false; for (int& x : nm) x = 0; arpRun = false; for (int& a : arpNotes) a = -1; for (auto& v : V) if (v.on) kill (v); }
+    void panic() { nk = nf = np = 0; memset (cnt, 0, sizeof (cnt)); ped = false; for (int& x : nm) x = 0; arpRun = false; for (int& a : arpNotes) a = -1; for (auto& v : V) if (v.on) kill (v); }
 
     // ----- keys -----
+    // What a finger plays goes through scale and chord first. Every key remembers the notes it started, so changing the chord while holding leaves nothing hanging.
+    struct Fin { int n, ch, no, out[NCHN + 1]; } fin[64]; int nf = 0; u8 cnt[16][128] {}; struct Pend { int n, ch, of; float v, t; } pnd[64]; int np = 0; int rawCh = 0, vmw[NL] { -1, -1, -1, -1 };
+    int build (int n, int* o) const
+    {
+        const float* g = P.p + GB; const int sc = rnd (g[G_SCL]), key = rnd (g[G_KEY]), cd = icl (rnd (g[G_CHD]), 0, C_MINE); int k = 0; auto add = [&] (int x) { if (k > NCHN) return; for (int i = 0; i < k; ++i) if (o[i] == x) return; o[k++] = x; }; const int r = toScale (sc, key, n); add (r);
+        if (cd == C_KEY3 || cd == C_KEY4) { const int s = sc ? sc : 1; int x = toScale (s, key, r); o[0] = x; for (int i = 1; i < (cd == C_KEY3 ? 3 : 4); ++i) { for (int st = 0; st < 2; ++st) do ++x; while (! inScale (s, key, x)); add (x); } }
+        else if (cd == C_MINE) { for (int i = 0; i < NCHN; ++i) if (const int d = rnd (g[G_CN + i])) add (toScale (sc, key, r + d)); }
+        else for (const char* c = CHORD[cd]; *c; ++c) add (toScale (sc, key, r + hexD (*c)));
+        auto sort = [&] { for (int i = 1; i < k; ++i) for (int j = i; j > 0 && o[j] < o[j - 1]; --j) { const int t = o[j]; o[j] = o[j - 1]; o[j - 1] = t; } };
+        if (k > 1) { sort(); const int iv = imn (rnd (g[G_CINV]), k - 1); for (int i = 0; i < iv; ++i) { int x = o[0] + 12; bool dup = false; for (int j = 1; j < k; ++j) dup |= o[j] == x; if (dup) x += 12; o[0] = x; sort(); } }
+        int w = 0; for (int i = 0; i < k; ++i) if (o[i] >= 0 && o[i] < 128) o[w++] = o[i]; return w;
+    }
+    void modes() { for (int l = 0; l < NL; ++l) if (const int m = rnd (P.p[l * NP + P_VMODE]); m != vmw[l]) { if (vmw[l] >= 0) { nm[l] = 0; for (auto& v : V) if (v.on && v.gate && v.lay == l) rel (v); } vmw[l] = m; } }
     void noteOn (int n, float vel, int ch = 0)
     {
+        modes();
+        for (int i = 0; i < nf; ++i) if (fin[i].n == n && fin[i].ch == ch) { lift (i, true); break; } if (nf == 64) return; Fin& f = fin[nf++]; f.n = n; f.ch = ch; f.no = build (n, f.out); const float st = f.no > 1 ? P.p[GB + G_STR] : 0;
+        for (int i = 0; i < f.no; ++i) if (i && st > .0005f && np < 64) pnd[np++] = { f.out[i], ch, n, vel, st * (float) i }; else { ++cnt[ch & 15][f.out[i]]; rawOn (f.out[i], vel, ch); }
+    }
+    void lift (int i, bool again = false)
+    {
+        const Fin f = fin[i]; fin[i] = fin[--nf]; bool wait[NCHN + 1] {}; const bool keep = ! again && (ped || P.p[GB + G_ARPL] > .5f);   // notes of a strum that did not sound yet
+        for (int k = 0; k < f.no; ++k) for (int j = 0; j < np; ++j) if (pnd[j].of == f.n && pnd[j].ch == f.ch && pnd[j].n == f.out[k]) { const Pend p = pnd[j]; for (int z = j; z < np - 1; ++z) pnd[z] = pnd[z + 1]; --np; if (keep) { ++cnt[f.ch & 15][p.n]; rawOn (p.n, p.v, p.ch); } else wait[k] = true; break; }
+        int o[NCHN + 1]; const int m = again ? build (f.n, o) : 0;
+        for (int k = 0; k < f.no; ++k) { if (wait[k]) continue; u8& c = cnt[f.ch & 15][f.out[k]]; if (c) --c; bool on = c; for (int j = 0; j < m; ++j) on |= o[j] == f.out[k] && (j == 0 || P.p[GB + G_STR] <= .0005f); if (! on) rawOff (f.out[k], f.ch); }
+    }
+    void noteOff (int n, int ch = 0) { for (int i = 0; i < nf; ++i) if (fin[i].n == n && fin[i].ch == ch) { lift (i); return; } rawOff (n, ch); }
+    void strum (float dt) { for (int i = 0; i < np;) { pnd[i].t -= dt; if (pnd[i].t > 0) { ++i; continue; } const Pend p = pnd[i]; for (int z = i; z < np - 1; ++z) pnd[z] = pnd[z + 1]; --np; ++cnt[p.ch & 15][p.n]; rawOn (p.n, p.v, p.ch); } }
+    void rawOn (int n, float vel, int ch = 0)
+    {
         const bool latch = P.p[GB + G_ARPL] > .5f; if (latch) { bool any = false; for (int i = 0; i < nk; ++i) any |= keys[i].down; if (! any) { for (int i = 0; i < nk; ++i) if (P.p[GB + G_ARP] < .5f) voiceOff (keys[i].n, keys[i].ch); nk = 0; } }
-        int k = -1; for (int i = 0; i < nk; ++i) if (keys[i].n == n && keys[i].ch == ch) k = i; if (k < 0) { if (nk == 64) return; k = nk++; } keys[k] = { n, vel, true, false, ch, 0 };
+        int k = -1; for (int i = 0; i < nk; ++i) if (keys[i].n == n && keys[i].ch == ch) k = i; if (k < 0) { if (nk == 64) return; k = nk++; } keys[k] = { n, vel, true, false, ch, rawCh };
         if (rnd (P.p[GB + G_ARP])) { if (! arpRun) { arpRun = true; arpT = 0; arpPos = 0; arpDir = 1; } } else voiceOn (n, vel, ch);
         if (P.p[GB + G_PLON] > .5f) launch();
     }
-    void noteOff (int n, int ch = 0) { if (ch) for (auto& v : V) if (v.on && v.key == n && v.ch == ch) v.live = false; for (int i = 0; i < nk; ++i) if (keys[i].n == n && keys[i].ch == ch) { keys[i].down = false; if (P.p[GB + G_ARPL] > .5f) return; if (ped) { keys[i].sus = true; return; } drop (i); return; } }
+    void rawOff (int n, int ch = 0) { if (ch) for (auto& v : V) if (v.on && v.key == n && v.ch == ch) v.live = false; for (int i = 0; i < nk; ++i) if (keys[i].n == n && keys[i].ch == ch) { keys[i].down = false; if (P.p[GB + G_ARPL] > .5f) return; if (ped) { keys[i].sus = true; return; } drop (i); return; } }
     void drop (int i) { const int n = keys[i].n, c = keys[i].ch; for (int j = i; j < nk - 1; ++j) keys[j] = keys[j + 1]; --nk; if (P.p[GB + G_ARP] < .5f) voiceOff (n, c); else if (! nk) { arpKill(); arpRun = false; } }
     void pedal (bool d) { ped = d; if (! d) for (int i = nk; --i >= 0;) if (! keys[i].down && P.p[GB + G_ARPL] < .5f) drop (i); }
     void unlatch() { for (int i = nk; --i >= 0;) if (! keys[i].down) { const int n = keys[i].n, c = keys[i].ch; for (int j = i; j < nk - 1; ++j) keys[j] = keys[j + 1]; --nk; voiceOff (n, c); } if (! nk) { arpKill(); arpRun = false; } }
@@ -202,14 +230,14 @@ struct Engine
         if (mot)
         {
             const float len = DIVB[rnd (S[L][P_MRATE])]; const double ps = (rnd (S[L][P_MSYNC]) == 1 ? song : (double) v.mb) / len; v.mb += beats; const double pr = __builtin_floor (ps * .5); const float w = (float) (ps - pr * 2), sw = 1 + S[L][P_MSWG] * .66f; const int idx = (int) pr * 2 + (w >= sw) + v.mStart; const float f = w < sw ? w / sw : (w - sw) / (2 - sw); const int dir = rnd (S[L][P_MDIR]);
-            auto at_ = [&] (int a, int i) { const int n = icl (rnd (S[L][P_MLEN + a]), 1, 32); int k = i % n; if (k < 0) k += n; if (dir == 1) k = n - 1 - k; else if (dir == 2 && n > 1) { const int per = 2 * n - 2; k = i % per; if (k >= n) k = per - k; } else if (dir == 3) k = (int) (hash01 ((u32) i * 31u + (u32) v.id * 977u) * (float) n) % n; return P.st[L][a][k]; };
-            const float g = at_ (0, idx); if (idx != v.mIdx) { if (v.mIdx != -1 && g > .004f && ! v.tie && v.gate) for (auto& e : v.e) e.trig(); if (v.mIdx == -1 && g <= .004f) for (auto& e : v.e) { e.st = 6; } v.mIdx = idx; v.tie = g > .995f; T.step[L] = (float) idx; }
+            auto ix = [&] (int a, int i) { const int n0 = icl (rnd (S[L][P_MLEN + a]), 1, NSTEP), fr0 = icl (rnd (S[L][P_MFR + a]) - 1, 0, n0 - 1); if (fr0 && i >= 0 && i < fr0) return i; const int n = n0 - fr0; i -= fr0; int k = i % n; if (k < 0) k += n; if (dir == 1) k = n - 1 - k; else if (dir == 2 && n > 1) { const int per = 2 * n - 2; k = i % per; if (k >= n) k = per - k; } else if (dir == 3) k = (int) (hash01 ((u32) i * 31u + (u32) v.id * 977u) * (float) n) % n; return fr0 + k; }; auto at_ = [&] (int a, int i) { return P.st[L][a][ix (a, i)]; };
+            const float g = at_ (0, idx); if (idx != v.mIdx) { if (v.mIdx != -1 && g > .004f && ! v.tie && v.gate) for (auto& e : v.e) e.trig(); if (v.mIdx == -1 && g <= .004f) for (auto& e : v.e) { e.st = 6; } v.mIdx = idx; v.tie = g > .995f; T.step[L] = (float) idx; for (int a = 0; a < NLANE; ++a) T.stp[L][a] = (signed char) ix (a, idx); }
             const bool mg = g > .995f || f < g; if (! mg && v.mg) for (auto& e : v.e) e.off(); v.mg = mg; const float sm = S[L][P_MSMO]; for (int a = 1; a < NLANE; ++a) { float x = at_ (a, idx); if (a > 1 && sm > .01f && f > 1 - sm) { const float t = (f - (1 - sm)) / sm; x = lerp (x, at_ (a, idx + 1), t * t * (3 - 2 * t)); } v.lane[a] = x; }
         }
         else { for (float& x : v.lane) x = 0; v.mg = true; }
         // sources
         s[S_VEL] = v.vel; s[S_KEY] = cl ((v.pit - 60) / 60, -1, 1); if (v.live) { const bool m = v.ch > 0; const float tb = m ? cb[v.ch] : 0, ta = mx (v.pa, m ? ca[v.ch] : 0), ts = m ? cs74[v.ch] * 2 - 1 : 0, k = v.xf ? 1 : 1 - ex (-dt / .006f); v.xf = false; v.xb += k * (tb - v.xb); v.xa += k * (ta - v.xa); v.xs += k * (ts - v.xs); }
-        s[S_MW] = mw; s[S_AT] = mx (at, v.xa); s[S_PB] = cl (pb + v.xb, -1, 1); s[S_SLD] = v.ch ? v.xs : sld; s[S_RND] = v.rnd; s[S_CARD] = hash01 (cs_ + 5) * 2 - 1; s[S_UNI] = v.upos; for (int i = 0; i < 4; ++i) s[S_LA + i] = v.lane[2 + i];
+        s[S_MW] = mwz; s[S_AT] = mx (atz, v.xa); s[S_PB] = cl (pbz + v.xb, -1, 1); s[S_SLD] = v.ch ? v.xs : sldz; s[S_RND] = v.rnd; s[S_CARD] = hash01 (cs_ + 5) * 2 - 1; s[S_UNI] = v.upos; for (int i = 0; i < 4; ++i) s[S_LA + i] = v.lane[2 + i];
         s[S_PX] = px * 2 - 1; s[S_PY] = py * 2 - 1; { const float dx = px * 2 - 1, dy = py * 2 - 1; s[S_PD] = mn (1, sq (dx * dx + dy * dy)); const float ax = fab (dx), ay = fab (dy), r = ax + ay < 1e-5f ? 0 : ay / (ax + ay); float a = r * .25f; if (dx < 0) a = .5f - a; if (dy < 0) a = 1 - a; s[S_PA] = fr (a); } for (int i = 0; i < 8; ++i) s[S_M1 + i] = mac[i]; s[S_ONE] = 1;
         for (int i = 0; i < NPROC; ++i)
         {
@@ -228,8 +256,9 @@ struct Engine
         }
         // pitch
         v.age += dt; if (v.gt < 1) { const float tm = q[P_GTIME]; const int ty = rnd (q[P_GTYPE]); const float d = fab (v.tgt - v.from); const float len = mx (.001f, ty == 1 ? tm * d / 12 : tm) * (1 + .1f * card (40)); v.gt = mn (1, v.gt + dt / len); const float x = ty == 2 ? (1 - ex (-5 * v.gt)) * 1.00678f : v.gt; v.pit = v.gt >= 1 ? v.tgt : lerp (v.from, v.tgt, x); } else v.pit = v.tgt;
-        const float vib = q[P_LPIT] + mw * q[P_LPITW]; const float th_ = q[P_UTHK]; const float up = v.un > 1 ? (v.upos < 0 ? -1.f : 1.f) * lerp (fab (v.upos), fab (v.upos) * fab (v.upos), th_) + th_ * .12f * (hash01 (cs_ + 99) * 2 - 1) : 0;
-        const float base = v.pit + pb * q[P_BEND] + v.xb * mbr + flo (v.lane[1] * 24 + .5f) + s[S_E4] * q[P_E4P] * 60 + s[S_L4] * vib * 60 + G[G_TUNE] * .01f + up * q[P_UDET] * .005f * 1.f + .06f * card (1);
+        const float vib = q[P_LPIT] + mwz * q[P_LPITW]; const float th_ = q[P_UTHK]; const float up = v.un > 1 ? (v.upos < 0 ? -1.f : 1.f) * lerp (fab (v.upos), fab (v.upos) * fab (v.upos), th_) + th_ * .12f * (hash01 (cs_ + 99) * 2 - 1) : 0;
+        float lp = flo (v.lane[1] * 24 + .5f); if (const int sc = rnd (P.p[GB + G_SCL]); sc && lp != 0) lp = (float) (toScale (sc, rnd (P.p[GB + G_KEY]), v.key + (int) lp) - v.key);
+        const float base = v.pit + pbz * q[P_BEND] + v.xb * mbr + lp + s[S_E4] * q[P_E4P] * 60 + s[S_L4] * vib * 60 + G[G_TUNE] * .01f + up * q[P_UDET] * .005f * 1.f + .06f * card (1);
         const float fs = sr * (float) os, ifs = 1 / fs; const int N = BLK * os; const float iN = 1.f / (float) N; const bool fst = v.first;
         { const int st_ = v.e[2].st; if (st_ <= 1 && v.est > 1) v.tg = 0; v.est = st_; } float mg[4], dmg[4]; for (int o = 0; o < 4; ++o) { const float* O = q + P_OSC + o * ON_; const float x = 1 - O[O_FEG] * (1 - ex (-3 * v.tg / mx (.004f, O[O_FDC]))); mg[o] = fst ? x : v.fmg[o]; dmg[o] = (x - mg[o]) * iN; v.fmg[o] = x; } v.tg += dt;
         float fx_[4][4], dfx[4][4]; bool pm[4] {}; bool srcm[4] {}; for (int a = 0; a < 4; ++a) for (int b = 0; b < 4; ++b) { const float x = S[L][P_OSC + a * ON_ + O_ON] > .5f ? q[P_FMX + a * 4 + b] * (a == b ? .5f : 1.6f) : 0; fx_[a][b] = fst ? x : v.fmx[a][b]; dfx[a][b] = (x - fx_[a][b]) * iN; if (x > 1e-6f || fx_[a][b] > 1e-6f) { pm[b] = true; if (S[L][P_OSC + b * ON_ + O_ON] > .5f) srcm[a] = true; } v.fmx[a][b] = x; }
@@ -253,7 +282,7 @@ struct Engine
         }
         const float rt = q[P_FROUTE], bA = mn (1, 2 * (1 - q[P_FBAL])) * (1 - rt), bB = mn (1, 2 * q[P_FBAL]); const int ffs = rnd (q[P_FFMS]) - 1; const float ffa = q[P_FFMA] * 5;
         const float ev = s[S_E3]; float e = ev; const int vc = rnd (q[P_AVCA]); if (vc == 1) e = pw (ev, 1.6f); else if (vc == 2) e = ev * (1.5f - .5f * ev * ev); const float trem = 1 - q[P_LAMP] * (.5f - .5f * s[S_L3]);
-        if (v.steal) { v.fade -= dt / .006f; if (v.fade < 0) v.fade = 0; } const float pa = cl (q[P_APAN] + v.upan * q[P_USPR], -1, 1), amp = e * trem * (1 - q[P_AVEL] * (1 - v.vel * v.vel)) * q[P_ALVL] * v.fade * .8f / sq ((float) v.un); v.amp = ev * v.fade;
+        if (v.steal) { v.fade -= dt / .006f; if (v.fade < 0) v.fade = 0; } const float pa = cl (q[P_APAN] + v.upan * q[P_USPR], -1, 1), amp = e * trem * (1 - q[P_AVEL] * (1 - v.vel * v.vel)) * q[P_ALVL] * v.fade * v.fade * (3 - 2 * v.fade) * .8f / sq ((float) v.un); v.amp = ev * v.fade;
         const float aL = amp * mn (1, 1 - pa) , aR = amp * mn (1, 1 + pa); float al = v.aL, ar = v.aR; const float dal = (aL - al) * iN, dar = (aR - ar) * iN; v.aL = aL; v.aR = aR; const float ad = q[P_ADRV], adg = 1 + ad * ad * 14, adc = 1 / (1 + ad * ad * 5.5f), nc = q[P_NCOL], na = nc < 0 ? opA (12000 * ex2 (nc * 6), fs) : opA (30 * ex2 (nc * 8), fs);
         int mip[4]; for (int o = 0; o < 4; ++o) { const float fi = mx (inc[o], v.inc[o]) * ((ty[o] == 1 || ty[o] == 4) && sb[o] ? 1 + tn[o] * 2.5f : 1.f); int m = 0; while (m < Waves::NMIP - 1 && (float) Waves::harm (m) * fi > .55f) ++m; mip[o] = m; }
         for (int i = 0; i < N; ++i)
@@ -306,7 +335,8 @@ struct Engine
 
     void tick()
     {
-        const float dt = (float) BLK / sr, bpm = hostBpm > 1 ? hostBpm : P.p[GB + G_BPM]; const float a = 1 - ex (-dt / .010f); T.bpm = bpm;
+        const float dt = (float) BLK / sr, bpm = hostBpm > 1 ? hostBpm : P.p[GB + G_BPM]; const float a = 1 - ex (-dt / .010f); T.bpm = bpm; modes();   // poly, mono and legato keep different lists: start clean
+        { const float k = 1 - ex (-dt / .008f); mwz += k * (mw - mwz); atz += k * (at - atz); pbz += k * (pb - pbz); sldz += k * (sld - sldz); if (fab (pb - pbz) < 1e-5f) pbz = pb; if (np) strum (dt); }
         if (P.p[GB + G_MPB] != mbp) mbr = mbp = P.p[GB + G_MPB]; T.mpe = mpeOn() ? seen ? 2 : 1 : 0; for (int l = 0; l < NL; ++l) { uAt[l] = uSl[l] = false; for (int i = 0; i < NSLOT; ++i) { const float* m = P.p + l * NP + P_MTX + i * 4; if (m[1] > .5f && fab (m[2]) > .001f) { uAt[l] |= rnd (m[0]) == S_AT; uSl[l] |= rnd (m[0]) == S_SLD; } } }
         for (int l = 0; l < NL; ++l) { const float* p = P.p + l * NP; int hi = NSLOT; while (hi && p[P_MTX + hi * 4 - 4] < .5f) --hi; const int was = nmx[l]; nmx[l] = hi; const int skip = P_MTX + (hi > was ? hi : was) * 4; for (int i = 0; i < NPV; ++i) { if (i == skip && i < P_PRET) i = P_PRET; if (stepped (tab().d[i])) S[l][i] = p[i]; else S[l][i] += a * (p[i] - S[l][i]); } for (int k = 0; k < NLFO; ++k) { const float* E = S[l] + P_LFO + k * LN_; lph[l][k] = E[L_SYNC] > .5f && hostPlay ? fr ((float) (song / DIVB[divIdx (E[L_RATE])] - __builtin_floor (song / DIVB[divIdx (E[L_RATE])]))) : fr (lph[l][k] + dt * (E[L_SYNC] > .5f ? bpm / 60 / DIVB[divIdx (E[L_RATE])] : lfoHz (E[L_RATE]))); } }
         for (int i = 0; i < G_SMO; ++i) { const float t = P.p[GB + i]; if (stepped (tab().d[NP + i])) G[i] = t; else G[i] += a * (t - G[i]); } for (int i = 0; i < 8; ++i) mac[i] = G[G_MAC + i];
@@ -320,7 +350,7 @@ struct Engine
                 for (int i = 0; i < BLK; ++i) { const float x = o[c][i], y = x - dcx[l][c] + .9993f * dcy[l][c]; dcx[l][c] = x; dcy[l][c] = fab (y) < 1e-15f ? 0 : y; o[c][i] = y; }
             }
             // effect knobs can be modulated too: they follow the newest note of the layer, and macros, wheel and pad at any time
-            float ia[NINS * RN]; u32 ihit = 0; float pf[NPV]; memcpy (pf + P_PRET, P.p + l * NP + P_PRET, sizeof (float) * (P_RSND - P_PRET + 1)); pf[P_RSND] = S[l][P_RSND]; pf[P_LVOL] = S[l][P_LVOL]; pf[P_LPAN] = S[l][P_LPAN]; { const Voice* nv = nullptr; for (auto& v : V) if (v.on && v.lay == l && (! nv || v.id > nv->id)) nv = &v; if (nv) memcpy (lsrc[l], nv->src, sizeof (lsrc[l])); else { for (int i = 0; i < 8; ++i) lsrc[l][S_M1 + i] = mac[i]; lsrc[l][S_MW] = mw; lsrc[l][S_AT] = at; lsrc[l][S_SLD] = sld; lsrc[l][S_PX] = px * 2 - 1; lsrc[l][S_PY] = py * 2 - 1; } float ac[P_LPAN - P_PRET + 1] {}; u32 hit = 0; const bool lon = P.p[l * NP + P_LON] > .5f; for (int i = 0; i < nmx[l]; ++i) { const float* r = S[l] + P_MTX + i * 4; const int src = rnd (r[0]), d = rnd (r[1]) - 1; if (! src || d < P_PRET || d >= NP + G_N || ! tab().d[d].mod) continue; const int via = rnd (r[3]); const float x = lsrc[l][icl (src, 0, NSRC - 1)] * r[2] * (via ? lsrc[l][icl (via, 0, NSRC - 1)] : 1.f);
+            float ia[NINS * RN]; u32 ihit = 0; float pf[NPV]; memcpy (pf + P_PRET, P.p + l * NP + P_PRET, sizeof (float) * (P_RSND - P_PRET + 1)); pf[P_RSND] = S[l][P_RSND]; pf[P_LVOL] = S[l][P_LVOL]; pf[P_LPAN] = S[l][P_LPAN]; { const Voice* nv = nullptr; for (auto& v : V) if (v.on && v.lay == l && (! nv || v.id > nv->id)) nv = &v; if (nv) memcpy (lsrc[l], nv->src, sizeof (lsrc[l])); else { for (int i = 0; i < 8; ++i) lsrc[l][S_M1 + i] = mac[i]; lsrc[l][S_MW] = mwz; lsrc[l][S_AT] = atz; lsrc[l][S_SLD] = sldz; lsrc[l][S_PX] = px * 2 - 1; lsrc[l][S_PY] = py * 2 - 1; } float ac[P_LPAN - P_PRET + 1] {}; u32 hit = 0; const bool lon = P.p[l * NP + P_LON] > .5f; for (int i = 0; i < nmx[l]; ++i) { const float* r = S[l] + P_MTX + i * 4; const int src = rnd (r[0]), d = rnd (r[1]) - 1; if (! src || d < P_PRET || d >= NP + G_N || ! tab().d[d].mod) continue; const int via = rnd (r[3]); const float x = lsrc[l][icl (src, 0, NSRC - 1)] * r[2] * (via ? lsrc[l][icl (via, 0, NSRC - 1)] : 1.f);
                 if (d <= P_LPAN) { ac[d - P_PRET] += x; hit |= 1u << (d - P_PRET); }
                 else if (d >= NP) { const int g = d - NP; if (! lon || (g >= G_RK && ! slotMod (rnd (P.p[GB + g - (g - G_RK) % RN]), (g - G_RK) % RN - R_P))) continue; if (! gon[g]) { gon[g] = true; gix[ngx++] = (short) g; } gtar[g] += x; }
                 else { const int g = d - P_INS, s_ = g / RN; if (! slotMod (rnd (P.p[l * NP + P_INS + s_ * RN]), g % RN - R_P)) continue; if (! (ihit >> s_ & 1)) { ihit |= 1u << s_; memset (ia + s_ * RN, 0, sizeof (float) * RN); } ia[g] += x; } } for (int d = P_PRET; d <= P_LPAN; ++d) if (hit >> (d - P_PRET) & 1) pf[d] = toV (tab().d[d], toN (tab().d[d], pf[d]) + ac[d - P_PRET]); }

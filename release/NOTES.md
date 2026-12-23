@@ -1,4 +1,13 @@
-MeowPoly, test build 0.4.0. Four layer poly synth, VST3, CLAP, Audio Unit and standalone, 148 sounds, 75 filter models, FM matrix, your own waves, 8 band dynamic EQ and a rack with 60 effects.
+MeowPoly, test build 0.5.0. Four layer poly synth, VST3, CLAP, Audio Unit and standalone, 156 sounds, 75 filter models, FM matrix, your own waves, 8 band dynamic EQ and a rack with 60 effects.
+
+New in 0.5.0
+- KEY AND CHORD on the PLAY page: 17 scales that keep every note in key, 17 chord types on one key, chords that follow the scale, LEARN for your own chord, inversion and strum
+- MOTION: up to 64 steps per lane, and a Loop knob so a lane can play an opening once and then repeat a part. The moving light now shows the right step for every direction
+- 8 new sounds that use chords and long sequences
+- Pitch bend, mod wheel, pressure and slide glide instead of stepping. Notes that make room for new ones fade out softer
+- Fixed: notes could get stuck when switching between Poly, Mono and Legato while holding a key, or when using the arp with Mono
+- Turning the arp on while keys are held now starts it
+- Automation of the Target of a MOD slot has to be drawn again. Saved projects and sounds are not affected
 
 New in 0.4.0
 - macOS version (VST3, CLAP, Audio Unit, standalone): it builds, nobody has tried it on a Mac yet. The installer is added to this zip as soon as GitHub has a Mac machine free. No macos folder in your zip means it is not there yet
