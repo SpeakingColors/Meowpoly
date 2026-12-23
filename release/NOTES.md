@@ -1,7 +1,7 @@
 MeowPoly, test build 0.4.0. Four layer poly synth, VST3, CLAP, Audio Unit and standalone, 148 sounds, 75 filter models, FM matrix, your own waves, 8 band dynamic EQ and a rack with 60 effects.
 
 New in 0.4.0
-- macOS installer: VST3, CLAP, Audio Unit and standalone, for Apple silicon and Intel. Built by machine, nobody has tried it on a Mac yet
+- macOS version (VST3, CLAP, Audio Unit, standalone): it builds, nobody has tried it on a Mac yet. The installer is added to this zip as soon as GitHub has a Mac machine free. No macos folder in your zip means it is not there yet
 - MOD page: envelopes, LFOs, macros and all other sources can now move the knobs of inserts and rack effects, the master EQ, the band saturator, the reverb and the master volume. Right click a knob to add a source
 - Fixed: faint ticks when a master EQ band or a band saturator knob moved
 - Automation of the Target of a MOD slot drawn in 0.3.0 has to be drawn again, because the list is longer. Saved projects and sounds are not affected
@@ -20,6 +20,6 @@ New in 0.3.0
 - New 16-bit name and our own display font
 - Changing effect chains no longer stops the notes you hold
 
-One zip: Windows installer, macOS installer, Linux packages, PDF manual and `INSTALL.txt`. Everything works offline.
+One zip: Windows installer, Linux packages, PDF manual and `INSTALL.txt`. Everything works offline.
 
 The installers are not signed, so Windows and macOS show a warning about an unknown developer. `INSTALL.txt` says what to click. Tested by machine, not yet in real DAWs on every system.
