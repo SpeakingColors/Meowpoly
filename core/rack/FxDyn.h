@@ -91,25 +91,25 @@ struct FxMaxi : FxInst {
 
 struct FxSqueeze : FxInst {
   XSplit x { 3 }; float bb[3][2][kBlock]; double e[3] = {-80, -80, -80}, g[3] = {0, 0, 0};
-  FxSqueeze() { hasGr = true; nvb = 3; }
+  FxSqueeze() { hasGr = true; nvb = 6; }
   void proc(float* L, float* R, int n, const FxPar& P, const FxNode&, int) override {
     namespace q = fxp::squeeze; const double sr = E->sr, dep = P(q::p_depth), tm = P(q::p_time), ing = dbv(P(q::p_in)), og = dbv(P(q::p_out));
     const double bg[3] = {dbv(P(q::p_lowg)), dbv(P(q::p_midg)), dbv(P(q::p_highg))};
     const double f[2] = {P(q::p_xlo), P(q::p_xhi)}; x.set(f, sr);
     for (int i = 0; i < n; i++) { L[i] = (float)(L[i] * ing); R[i] = (float)(R[i] * ing); }
     x.split(L, R, n, bb);
-    const double at = std::exp(-1 / (sr * .003 * tm)), rl = std::exp(-1 / (sr * .09 * tm)), sm = std::exp(-1 / (sr * .004 * tm)), hi = -22, lo = -44; double gmin = 0;
+    const double at = std::exp(-1 / (sr * .003 * tm)), rl = std::exp(-1 / (sr * .09 * tm)), sm = std::exp(-1 / (sr * .004 * tm)); double gmin = 0, H[3], B[3], dn[3], up[3]; for (int b = 0; b < 3; b++) { H[b] = P(q::p_t + b); B[b] = std::min((double)P(q::p_b + b), H[b]); dn[b] = P(q::p_p + b) * dep; up[b] = P(q::p_u + b); }
     for (int i = 0; i < n; i++) {
       double ol = 0, orr = 0;
       for (int b = 0; b < 3; b++) {
         const double bl = bb[b][0][i], br = bb[b][1][i], lv = 20 * std::log10(std::max(std::fabs(bl), std::fabs(br)) + 1e-9);
         double ee = e[b]; ee = lv > ee ? at * ee + (1 - at) * lv : rl * ee + (1 - rl) * lv; e[b] = ee;
-        double tg = 0; if (ee > hi) tg = -(ee - hi) * .75 * dep; else if (ee < lo) tg = std::min(20.0, (lo - ee) * .7) * dep;
+        double tg = 0; if (ee > H[b]) tg = -(ee - H[b]) * dn[b]; else if (ee < B[b]) tg = std::min(20.0, (B[b] - ee) * up[b]) * dep;
         g[b] = sm * g[b] + (1 - sm) * tg; const double gg = dbv(g[b]) * bg[b] * og; ol += bl * gg; orr += br * gg; if (g[b] < gmin) gmin = g[b];
       }
       L[i] = (float)ol; R[i] = (float)orr;
     }
-    gr = gmin; for (int b = 0; b < 3; b++) vb[b] = (float)g[b];
+    gr = gmin; for (int b = 0; b < 3; b++) { vb[b] = (float)g[b]; vb[3 + b] = (float)e[b]; }
   }
 };
 

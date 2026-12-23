@@ -1,4 +1,15 @@
-MeowPoly, test build 0.7.0. Four layer poly synth, VST3, CLAP, Audio Unit and standalone, 156 sounds, 75 filter models, FM matrix, your own waves, 8 band dynamic EQ and a rack with 61 effects.
+MeowPoly, test build 0.8.0. Four layer poly synth, VST3, CLAP, Audio Unit and standalone, 156 sounds, 86 filter models, FM matrix, your own waves, 8 band dynamic EQ and a rack with 61 effects.
+
+New in 0.8.0
+- Text size in SETTINGS: normal, large or huge. Large is the new normal, and the knobs under the effect pictures have bigger labels in every size
+- Filter effect and layer filters: LP and HP now also come with 36, 60, 72, 84 and 96 dB per octave, HP with 48 too. The list is sorted by slope
+- Master rack: drag a slot up or down to move it. What the MOD page moves goes along
+- Right click a slot, or click an empty one in the picture area: pick any effect, then one of its presets. Works on the layer inserts too
+- OTT Squeeze: every band has its own top and bottom edge, and its own press and lift strength. Drag them in the new picture. The old sound is the starting point
+- MultiPaw Comp Limiter: attack, release and on/off per band, and the Trance Master 2 preset
+- Mid and Side amount go past 100%: from there on they make the middle or the sides louder, up to +12 dB, and leave the other one alone
+- Fat Cat shows what Stereo Turbo does: how wide the sound gets, how much later the right side comes, and if it holds up in mono
+- Automation of filter types, and of Mid and Side amount, has to be drawn again. Saved projects and sounds are not affected
 
 New in 0.7.0
 - Much lighter. Voices are worked out side by side, so the average sound needs about half the processor time of before, and a voice of a very big sound about a quarter. The sound itself is unchanged, checked against recordings of the version before

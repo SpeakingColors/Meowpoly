@@ -20,8 +20,8 @@ struct RSlot
         float dl[32], dr[32], ol[32], orr[32]; memcpy (dl, L, sizeof (float) * (usize) n); memcpy (dr, R, sizeof (float) * (usize) n); memcpy (ol, L, sizeof (float) * (usize) n); memcpy (orr, R, sizeof (float) * (usize) n); whisker::FxInst& q = *cur->i; whisker::FxPar P { val }; q.proc (L, R, n, P, node, 0);
         if (sp.mixIdx >= 0 && ! wet)
         {
-            const float mix = val[sp.mixIdx], pm = q.pm < 0 ? mix : (float) q.pm, wm = val[sp.mixIdx + 1], ws = val[sp.mixIdx + 2]; q.pm = mix;
-            if (mix < .999f || pm < .999f || wm < .999f || ws < .999f) { q.alignDry (dl, dr, n); for (int i = 0; i < n; ++i) { const float a = pm + (mix - pm) * (float) (i + 1) / (float) n, m0 = (dl[i] + dr[i]) * .5f, s0 = (dl[i] - dr[i]) * .5f, m = m0 + ((L[i] + R[i]) * .5f - m0) * a * wm, s = s0 + ((L[i] - R[i]) * .5f - s0) * a * ws; L[i] = m + s; R[i] = m - s; } }
+            const float mix = val[sp.mixIdx], pm = q.pm < 0 ? mix : (float) q.pm, wv = val[sp.mixIdx + 1], sv = val[sp.mixIdx + 2], wm = mn (wv, 1), ws = mn (sv, 1), bm = wv > 1 ? db2g ((wv - 1) * 12) : 1.f, bs = sv > 1 ? db2g ((sv - 1) * 12) : 1.f; q.pm = mix;   // past the middle: louder
+            if (mix < .999f || pm < .999f || wm < .999f || ws < .999f) { q.alignDry (dl, dr, n); for (int i = 0; i < n; ++i) { const float a = pm + (mix - pm) * (float) (i + 1) / (float) n, m0 = (dl[i] + dr[i]) * .5f, s0 = (dl[i] - dr[i]) * .5f, m = m0 + ((L[i] + R[i]) * .5f - m0) * a * wm, s = s0 + ((L[i] - R[i]) * .5f - s0) * a * ws; L[i] = m + s; R[i] = m - s; } } if (bm > 1 || bs > 1) for (int i = 0; i < n; ++i) { const float m = (L[i] + R[i]) * .5f * bm, s = (L[i] - R[i]) * .5f * bs; L[i] = m + s; R[i] = m - s; }
         }
         gr = q.hasGr ? (float) q.gr : 0; bool bad = false; float out = 0; for (int i = 0; i < n; ++i) { if (! (L[i] > -16 && L[i] < 16) || ! (R[i] > -16 && R[i] < 16)) bad = true; out = mx (out, mx (fab (L[i]), fab (R[i]))); } if (bad) { q.reset(); for (int i = 0; i < n; ++i) { L[i] = ol[i]; R[i] = orr[i]; } }
         pout = out; if (in < 1e-6f && out < 1e-6f) quiet += n; else quiet = 0;

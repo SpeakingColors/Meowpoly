@@ -93,8 +93,8 @@ inline const FxParamSpec kFxPs_comp[] = {
   {"knee", "Knee", 0.0f, 24.0f, 6.0f, PK::Lin, " dB", "Softness of the bend around the threshold.", nullptr, 0},
   {"makeup", "Makeup", 0.0f, 24.0f, 0.0f, PK::Lin, " dB", "Gain added after compression.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const FxParamSpec kFxPs_maxi[] = {
   {"gain", "Gain", 0.0f, 24.0f, 6.0f, PK::Lin, " dB", "Drive into the ceiling. More gain is louder and denser.", nullptr, 0},
@@ -102,8 +102,8 @@ inline const FxParamSpec kFxPs_maxi[] = {
   {"rel", "Release", 10.0f, 500.0f, 80.0f, PK::Exp, " ms", "How fast the gain comes back after a peak.", nullptr, 0},
   {"soft", "Soft clip", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Rounds peaks instead of squashing them. Warmer.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const FxParamSpec kFxPs_squeeze[] = {
   {"depth", "Depth", 0.0f, 1.0f, 0.6f, PK::Lin, "", "How much squeezing. 0 is off.", nullptr, 0},
@@ -116,8 +116,20 @@ inline const FxParamSpec kFxPs_squeeze[] = {
   {"in", "Input", -12.0f, 12.0f, 0.0f, PK::Lin, " dB", "Gain before the squeeze.", nullptr, 0},
   {"out", "Output", -12.0f, 12.0f, -3.0f, PK::Lin, " dB", "Gain after the squeeze.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
+  {"tl", "Low top", -60.0f, 0.0f, -22.0f, PK::Lin, " dB", "The low band is pressed down when it is louder than this.", nullptr, 0},
+  {"tm", "Mid top", -60.0f, 0.0f, -22.0f, PK::Lin, " dB", "The mid band is pressed down when it is louder than this.", nullptr, 0},
+  {"th", "High top", -60.0f, 0.0f, -22.0f, PK::Lin, " dB", "The high band is pressed down when it is louder than this.", nullptr, 0},
+  {"bl", "Low bottom", -80.0f, -10.0f, -44.0f, PK::Lin, " dB", "The low band is lifted up when it is quieter than this.", nullptr, 0},
+  {"bm", "Mid bottom", -80.0f, -10.0f, -44.0f, PK::Lin, " dB", "The mid band is lifted up when it is quieter than this.", nullptr, 0},
+  {"bh", "High bottom", -80.0f, -10.0f, -44.0f, PK::Lin, " dB", "The high band is lifted up when it is quieter than this.", nullptr, 0},
+  {"pl", "Low press", 0.0f, 1.0f, 0.75f, PK::Lin, "", "How hard the loud parts of the low band are pressed down. 0 leaves them alone.", nullptr, 0},
+  {"pm", "Mid press", 0.0f, 1.0f, 0.75f, PK::Lin, "", "How hard the loud parts of the mid band are pressed down. 0 leaves them alone.", nullptr, 0},
+  {"ph", "High press", 0.0f, 1.0f, 0.75f, PK::Lin, "", "How hard the loud parts of the high band are pressed down. 0 leaves them alone.", nullptr, 0},
+  {"ul", "Low lift", 0.0f, 1.0f, 0.70f, PK::Lin, "", "How much the quiet parts of the low band are lifted up. 0 leaves them alone.", nullptr, 0},
+  {"um", "Mid lift", 0.0f, 1.0f, 0.70f, PK::Lin, "", "How much the quiet parts of the mid band are lifted up. 0 leaves them alone.", nullptr, 0},
+  {"uh", "High lift", 0.0f, 1.0f, 0.70f, PK::Lin, "", "How much the quiet parts of the high band are lifted up. 0 leaves them alone.", nullptr, 0},
 };
 inline const char* const kFxList_pump_div[] = {"1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/4T", "1/8T", "1/16T", "1/4.", "1/8.", "1/16."};
 inline const FxParamSpec kFxPs_pump[] = {
@@ -127,8 +139,8 @@ inline const FxParamSpec kFxPs_pump[] = {
   {"release", "Recover", 0.05f, 1.0f, 0.6f, PK::Lin, "", "How long it takes to come back, as a part of the beat.", nullptr, 0},
   {"curve", "Curve", -1.0f, 1.0f, 0.0f, PK::Lin, "", "Shape of the recovery. Negative is quick then slow, positive is slow then quick.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_tgate_div[] = {"1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/4T", "1/8T", "1/16T", "1/4.", "1/8.", "1/16."};
 inline const FxParamSpec kFxPs_tgate[] = {
@@ -138,15 +150,15 @@ inline const FxParamSpec kFxPs_tgate[] = {
   {"swing", "Swing", 0.0f, 1.0f, 0.0f, PK::Lin, "", "Delays every second step.", nullptr, 0},
   {"decay", "Decay", 0.0f, 1.0f, 0.0f, PK::Lin, "", "Every step fades out over its length: 0 is flat steps, more makes plucky, pumping gates. Each step of the knob shortens the fade by the same ratio (at 50 percent the level halves in 40 percent of a step). Adds to the decay drawn per step.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const FxParamSpec kFxPs_trans[] = {
   {"attack", "Attack", -1.0f, 1.0f, 0.0f, PK::Lin, "", "Positive adds punch at the start of notes, negative softens it.", nullptr, 0},
   {"sustain", "Sustain", -1.0f, 1.0f, 0.0f, PK::Lin, "", "Positive makes the tail longer and fuller, negative makes it tighter.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_dist_type[] = {"Soft", "Hard", "Tube", "Fold", "Tape", "Diode", "Rectify", "Sine", "Fuzz", "Asym"};
 inline const FxParamSpec kFxPs_dist[] = {
@@ -157,8 +169,8 @@ inline const FxParamSpec kFxPs_dist[] = {
   {"tone", "Tone", 500.0f, 20000.0f, 12000.0f, PK::Exp, " Hz", "Low-pass after the distortion. Lower is darker.", nullptr, 0},
   {"level", "Level", -24.0f, 12.0f, -6.0f, PK::Lin, " dB", "Output level. Distortion is loud, so turn it down.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_fat_mode[] = {"Warm Tube", "Tape Fat", "Crunch", "Fuzz", "Rectifier", "Fold", "Digital", "Transformer"};
 inline const FxParamSpec kFxPs_fat[] = {
@@ -169,8 +181,8 @@ inline const FxParamSpec kFxPs_fat[] = {
   {"tone", "Tone", -1.0f, 1.0f, 0.0f, PK::Lin, "", "Tilt of the output. Left is darker, right is brighter.", nullptr, 0},
   {"out", "Output", -24.0f, 12.0f, -3.0f, PK::Lin, " dB", "Output level.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const FxParamSpec kFxPs_crush[] = {
   {"bits", "Bits", 1.0f, 16.0f, 8.0f, PK::Int, "", "Bit depth. Lower is rougher.", nullptr, 0},
@@ -179,8 +191,8 @@ inline const FxParamSpec kFxPs_crush[] = {
   {"dither", "Dither", 0.0f, 1.0f, 0.0f, PK::Lin, "", "Adds noise before crushing so quiet parts stay alive.", nullptr, 0},
   {"smooth", "Smooth", 0.0f, 1.0f, 0.0f, PK::Lin, "", "Low-passes the steps for a softer, tape-like crush.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const FxParamSpec kFxPs_folder[] = {
   {"drive", "Drive", 0.0f, 30.0f, 10.0f, PK::Lin, " dB", "How far the wave is pushed into the fold.", nullptr, 0},
@@ -189,24 +201,24 @@ inline const FxParamSpec kFxPs_folder[] = {
   {"tone", "Tone", 500.0f, 20000.0f, 14000.0f, PK::Exp, " Hz", "Low-pass after folding.", nullptr, 0},
   {"level", "Level", -24.0f, 6.0f, -6.0f, PK::Lin, " dB", "Output level.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const FxParamSpec kFxPs_fshift[] = {
   {"shift", "Shift", -1000.0f, 1000.0f, 0.0f, PK::Lin, " Hz", "Positive shifts up, negative shifts down. Small values give a slow phasing swirl.", nullptr, 0},
   {"fb", "Feedback", 0.0f, 0.9f, 0.0f, PK::Lin, "", "Feeds the output back in for rising or falling spirals.", nullptr, 0},
   {"spread", "Stereo", 0.0f, 0.5f, 0.0f, PK::Lin, "", "Shifts left and right in opposite directions for width.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_ring_wave[] = {"Sine", "Triangle", "Square", "Saw"};
 inline const FxParamSpec kFxPs_ring[] = {
   {"freq", "Frequency", 20.0f, 8000.0f, 300.0f, PK::Exp, " Hz", "Pitch of the modulator oscillator.", nullptr, 0},
   {"wave", "Wave", 0.0f, 3.0f, 0.0f, PK::List, "", "Shape of the modulator.", kFxList_ring_wave, 4},
   {"mix", "Mix", 0.0f, 1.0f, 0.6f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const FxParamSpec kFxPs_vowel[] = {
   {"vowel", "Vowel", 0.0f, 4.0f, 0.0f, PK::Lin, "", "0 is A, 1 is E, 2 is I, 3 is O, 4 is U. Sweep it for talking.", nullptr, 0},
@@ -215,21 +227,21 @@ inline const FxParamSpec kFxPs_vowel[] = {
   {"drive", "Drive", 0.0f, 24.0f, 0.0f, PK::Lin, " dB", "Saturation before the formants for a growling voice.", nullptr, 0},
   {"gain", "Gain", -12.0f, 12.0f, 0.0f, PK::Lin, " dB", "Output level.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
-inline const char* const kFxList_filt_type[] = {"Off", "LP 6", "LP 12", "LP 24", "LP 48", "HP 6", "HP 12", "HP 24", "BP 12", "BP 24", "Notch", "Peak", "Low Shelf", "High Shelf", "Ladder 24", "Ladder 12", "Acid 18", "Ladder HP", "Ladder BP", "Dirty 12", "Morph LP-N-HP", "Smooth 24", "Warm Diode", "Comb +", "Comb -", "Flange Comb", "Resonator", "Harmonic Comb", "Metal Comb", "Vowel AEIOU", "Choir", "Throat", "Telephone", "Phaser 4", "Phaser 8", "Phaser 12", "Disperser", "Dual Peak", "Dual Notch", "Harmonic Bank", "Odd Bank", "DJ Filter", "Rate Crush", "Fold LP", "Scream", "Wah", "Tilt", "MG Ladder 24", "MS-style 12", "Jupiter-style 24", "JP-style 24", "SEM-style 12", "Prophet-style 24", "Digital 24", "Morph LP-BP-HP", "Vocal", "Analog 1 Pole", "Analog 2 Pole", "Analog 3 Pole", "Analog 4 Pole"};
+inline const char* const kFxList_filt_type[] = {"Off", "LP 6", "LP 12", "LP 24", "LP 48", "HP 6", "HP 12", "HP 24", "BP 12", "BP 24", "Notch", "Peak", "Low Shelf", "High Shelf", "Ladder 24", "Ladder 12", "Acid 18", "Ladder HP", "Ladder BP", "Dirty 12", "Morph LP-N-HP", "Smooth 24", "Warm Diode", "Comb +", "Comb -", "Flange Comb", "Resonator", "Harmonic Comb", "Metal Comb", "Vowel AEIOU", "Choir", "Throat", "Telephone", "Phaser 4", "Phaser 8", "Phaser 12", "Disperser", "Dual Peak", "Dual Notch", "Harmonic Bank", "Odd Bank", "DJ Filter", "Rate Crush", "Fold LP", "Scream", "Wah", "Tilt", "MG Ladder 24", "MS-style 12", "Jupiter-style 24", "JP-style 24", "SEM-style 12", "Prophet-style 24", "Digital 24", "Morph LP-BP-HP", "Vocal", "Analog 1 Pole", "Analog 2 Pole", "Analog 3 Pole", "Analog 4 Pole", "LP 36", "LP 60", "LP 72", "LP 84", "LP 96", "HP 36", "HP 48", "HP 60", "HP 72", "HP 84", "HP 96"};
 inline const char* const kFxList_filt_dm[] = {"Warm", "Clean", "Hard", "Fold"};
 inline const FxParamSpec kFxPs_filt[] = {
-  {"type", "Type", 0.0f, 59.0f, 2.0f, PK::List, "", "Filter type. See the Filter page of the synth for what each one does.", kFxList_filt_type, 60},
+  {"type", "Type", 0.0f, 70.0f, 2.0f, PK::List, "", "Kind of filter. LP and HP go from 6 to 96 dB per octave.", kFxList_filt_type, 71},
   {"cut", "Cutoff", 20.0f, 20000.0f, 2000.0f, PK::Exp, " Hz", "Cutoff or centre frequency.", nullptr, 0},
   {"res", "Resonance", 0.0f, 1.0f, 0.3f, PK::Lin, "", "Emphasis at the cutoff. Some types ring or self oscillate.", nullptr, 0},
   {"drive", "Drive", 0.0f, 1.0f, 0.0f, PK::Lin, "", "Saturation in front of the filter.", nullptr, 0},
   {"shape", "Shape", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Extra control used by some types: morph, damping, stage spread, gap.", nullptr, 0},
   {"dm", "Drive mode", 0.0f, 3.0f, 0.0f, PK::List, "", "Warm, Clean, Hard or Fold saturation.", kFxList_filt_dm, 4},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_chorus_mode[] = {"Classic", "Ensemble", "Dimension", "Vibrato", "BBD", "Juno I", "Juno II", "Juno I+II", "Virus"};
 inline const char* const kFxList_chorus_sync[] = {"Hz", "1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/4T", "1/8T", "1/16T", "1/4.", "1/8.", "1/16."};
@@ -243,8 +255,8 @@ inline const FxParamSpec kFxPs_chorus[] = {
   {"spread", "Width", 0.0f, 1.0f, 0.8f, PK::Lin, "", "Stereo width of the effect.", nullptr, 0},
   {"hp", "Low cut", 20.0f, 1000.0f, 120.0f, PK::Exp, " Hz", "Keeps the bass out of the chorus so it stays tight.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_flanger_sync[] = {"Hz", "1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/4T", "1/8T", "1/16T", "1/4.", "1/8.", "1/16."};
 inline const char* const kFxList_flanger_pol[] = {"Positive", "Negative"};
@@ -257,8 +269,8 @@ inline const FxParamSpec kFxPs_flanger[] = {
   {"spread", "Stereo", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Offset of the left and right sweeps.", nullptr, 0},
   {"pol", "Polarity", 0.0f, 1.0f, 0.0f, PK::List, "", "Negative flips the delayed copy: at 50 % mix the lows thin out and the sweep sounds hollow and inside-out, the classic negative flange.", kFxList_flanger_pol, 2},
   {"mix", "Mix", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_phaser_stages[] = {"4", "6", "8", "12"};
 inline const char* const kFxList_phaser_sync[] = {"Hz", "1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/4T", "1/8T", "1/16T", "1/4.", "1/8.", "1/16."};
@@ -271,8 +283,8 @@ inline const FxParamSpec kFxPs_phaser[] = {
   {"fb", "Feedback", -0.95f, 0.95f, 0.4f, PK::Lin, "", "Sharper notches. Negative values give a different tone.", nullptr, 0},
   {"spread", "Spread", 0.0f, 1.0f, 0.3f, PK::Lin, "", "Spreads the stage frequencies for a more complex sweep.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_trem_mode[] = {"Tremolo", "Autopan"};
 inline const char* const kFxList_trem_sync[] = {"Hz", "1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/4T", "1/8T", "1/16T", "1/4.", "1/8.", "1/16."};
@@ -285,8 +297,8 @@ inline const FxParamSpec kFxPs_trem[] = {
   {"shape", "Shape", 0.0f, 3.0f, 0.0f, PK::List, "", "Shape of the movement.", kFxList_trem_shape, 4},
   {"stereo", "Stereo", 0.0f, 1.0f, 0.0f, PK::Lin, "", "Offsets left from right. At full it is a ping-pong tremolo.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_delay_mode[] = {"Stereo", "Ping-Pong", "Tape", "Dual", "Modulated", "Reverse", "Hold"};
 inline const char* const kFxList_delay_syncl[] = {"Hz", "1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/4T", "1/8T", "1/16T", "1/4.", "1/8.", "1/16."};
@@ -303,8 +315,8 @@ inline const FxParamSpec kFxPs_delay[] = {
   {"sat", "Saturation", 0.0f, 1.0f, 0.0f, PK::Lin, "", "Warm saturation inside the feedback loop.", nullptr, 0},
   {"wow", "Wobble", 0.0f, 1.0f, 0.0f, PK::Lin, "", "Tape speed wobble. Changing the time also glides the pitch, like tape.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 0.3f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_taps_d1[] = {"1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/4T", "1/8T", "1/16T", "1/4.", "1/8.", "1/16."};
 inline const char* const kFxList_taps_d2[] = {"1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/4T", "1/8T", "1/16T", "1/4.", "1/8.", "1/16."};
@@ -331,8 +343,8 @@ inline const FxParamSpec kFxPs_taps[] = {
   {"lc", "Low cut", 20.0f, 2000.0f, 100.0f, PK::Exp, " Hz", "Removes lows from the feedback.", nullptr, 0},
   {"hc", "High cut", 500.0f, 20000.0f, 9000.0f, PK::Exp, " Hz", "Darkens the feedback.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 0.35f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const FxParamSpec kFxPs_pitch[] = {
   {"semi", "Semitones", -24.0f, 24.0f, 12.0f, PK::Int, " st", "Shift in semitones. 12 is one octave up.", nullptr, 0},
@@ -340,8 +352,8 @@ inline const FxParamSpec kFxPs_pitch[] = {
   {"win", "Window", 20.0f, 120.0f, 50.0f, PK::Lin, " ms", "Grain size. Short is tight but grainy, long is smoother but smears.", nullptr, 0},
   {"fb", "Feedback", 0.0f, 0.8f, 0.0f, PK::Lin, "", "Feeds the shifted sound back in for endless rising or falling pitch.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_verb_type[] = {"Room", "Plate", "Hall", "Cathedral", "Chamber", "Spring", "Shimmer", "Gated", "Bloom", "Ambient", "Purrr Plate", "Purrr Hall", "Velvet", "Purrr Room", "Purrr Chamber", "Arena", "Purrr Spring", "Purrr Gated", "Reverse", "Lexicat Hall", "Lexicat Random Hall", "Lexicat Plate", "Lexicat Chamber", "Lexicat Room"};
 inline const FxParamSpec kFxPs_verb[] = {
@@ -357,8 +369,8 @@ inline const FxParamSpec kFxPs_verb[] = {
   {"width", "Width", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Stereo width of the tail.", nullptr, 0},
   {"shim", "Shimmer", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Amount of octave-up feedback. Only used by the Shimmer type.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 0.3f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const FxParamSpec kFxPs_disp[] = {
   {"amount", "Amount", 1.0f, 64.0f, 24.0f, PK::Int, "", "Number of allpass stages. More stages smear more and make longer chirps.", nullptr, 0},
@@ -368,8 +380,8 @@ inline const FxParamSpec kFxPs_disp[] = {
   {"fb", "Feedback", 0.0f, 0.8f, 0.0f, PK::Lin, "", "Feeds the output back in for a resonant, ringing smear.", nullptr, 0},
   {"spread", "Stereo", 0.0f, 1.0f, 0.2f, PK::Lin, "", "Different smear on left and right for width.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_image_view[] = {"Live field", "Settings"};
 inline const FxParamSpec kFxPs_image[] = {
@@ -380,8 +392,8 @@ inline const FxParamSpec kFxPs_image[] = {
   {"pan", "Balance", -1.0f, 1.0f, 0.0f, PK::Lin, "", "Moves the whole sound left or right.", nullptr, 0},
   {"view", "Display", 0.0f, 1.0f, 0.0f, PK::List, "", "What the display shows: Live field measures the sound coming out (how wide it really is, where it leans, and how it folds to mono). Settings draws what the knobs ask for. It does not change the sound.", kFxList_image_view, 2},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_haas_side[] = {"Left", "Right"};
 inline const FxParamSpec kFxPs_haas[] = {
@@ -389,8 +401,8 @@ inline const FxParamSpec kFxPs_haas[] = {
   {"side", "Delayed side", 0.0f, 1.0f, 1.0f, PK::List, "", "Which side is delayed.", kFxList_haas_side, 2},
   {"decor", "Decorrelate", 0.0f, 1.0f, 0.4f, PK::Lin, "", "Smears left and right differently for a wider, softer image.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 0.6f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_util_invert[] = {"Off", "Left", "Right", "Both"};
 inline const FxParamSpec kFxPs_util[] = {
@@ -407,16 +419,16 @@ inline const FxParamSpec kFxPs_subx[] = {
   {"harm", "Harmonics", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Adds overtones so the bass is audible on small speakers.", nullptr, 0},
   {"level", "Level", -12.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the added weight.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const FxParamSpec kFxPs_exciter[] = {
   {"freq", "Above", 1000.0f, 12000.0f, 4000.0f, PK::Exp, " Hz", "Only frequencies above this are excited.", nullptr, 0},
   {"drive", "Drive", 0.0f, 24.0f, 10.0f, PK::Lin, " dB", "How hard the highs are saturated.", nullptr, 0},
   {"amount", "Amount", 0.0f, 1.5f, 0.5f, PK::Lin, "", "Level of the added harmonics.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_stutter_div[] = {"1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/4T", "1/8T", "1/16T", "1/4.", "1/8.", "1/16."};
 inline const char* const kFxList_stutter_len[] = {"1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/4T", "1/8T", "1/16T", "1/4.", "1/8.", "1/16."};
@@ -425,8 +437,8 @@ inline const FxParamSpec kFxPs_stutter[] = {
   {"len", "Slice", 0.0f, 11.0f, 4.0f, PK::List, "", "Length of the repeated slice.", kFxList_stutter_len, 12},
   {"prob", "Chance", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Chance that a trigger starts a stutter.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const FxParamSpec kFxPs_gate[] = {
   {"thr", "Threshold", -80.0f, 0.0f, -40.0f, PK::Lin, " dB", "The gate opens when the sound is louder than this.", nullptr, 0},
@@ -436,8 +448,8 @@ inline const FxParamSpec kFxPs_gate[] = {
   {"rel", "Release", 5.0f, 2000.0f, 120.0f, PK::Exp, " ms", "How fast the gate closes.", nullptr, 0},
   {"hyst", "Hysteresis", 0.0f, 12.0f, 4.0f, PK::Lin, " dB", "The gate closes this much below the threshold, so it does not flutter.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const FxParamSpec kFxPs_deq[] = {
   {"f1", "Band 1 freq", 20.0f, 18000.0f, 150.0f, PK::Exp, " Hz", "Centre of band 1.", nullptr, 0},
@@ -468,8 +480,8 @@ inline const FxParamSpec kFxPs_tape[] = {
   {"hiss", "Hiss", 0.0f, 1.0f, 0.0f, PK::Lin, "", "Tape noise.", nullptr, 0},
   {"level", "Level", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Output level.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const FxParamSpec kFxPs_gran[] = {
   {"size", "Grain size", 10.0f, 500.0f, 120.0f, PK::Exp, " ms", "Length of one grain. Short is buzzy and glitchy, long is smooth.", nullptr, 0},
@@ -481,8 +493,8 @@ inline const FxParamSpec kFxPs_gran[] = {
   {"spread", "Stereo", 0.0f, 1.0f, 0.7f, PK::Lin, "", "Random position of each grain between left and right.", nullptr, 0},
   {"fb", "Feedback", 0.0f, 0.9f, 0.0f, PK::Lin, "", "Feeds the grains back in. With pitch it climbs or falls.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const FxParamSpec kFxPs_freeze[] = {
   {"on", "On", 0.0f, 1.0f, 0.0f, PK::Int, "", "1 freezes the sound, 0 lets it go. Route a macro, the wheel or a square LFO here to play it.", nullptr, 0},
@@ -492,8 +504,8 @@ inline const FxParamSpec kFxPs_freeze[] = {
   {"thru", "Play over", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the live sound still passes while frozen. 0 is only the frozen sound.", nullptr, 0},
   {"level", "Level", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the frozen sound.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_envf_type[] = {"Low-pass", "Band-pass", "High-pass", "Notch"};
 inline const FxParamSpec kFxPs_envf[] = {
@@ -505,8 +517,8 @@ inline const FxParamSpec kFxPs_envf[] = {
   {"att", "Attack", 0.5f, 200.0f, 8.0f, PK::Exp, " ms", "How fast the filter opens.", nullptr, 0},
   {"rel", "Release", 10.0f, 2000.0f, 180.0f, PK::Exp, " ms", "How fast the filter falls back.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_voc_carrier[] = {"Saw", "Pulse", "Noise", "Chord", "Self", "Layer A", "Layer B", "Layer C", "Layer D"};
 inline const char* const kFxList_voc_bands[] = {"8", "12", "16", "24"};
@@ -533,8 +545,8 @@ inline const FxParamSpec kFxPs_voc[] = {
   {"g7", "Zone 7", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the bands in zone 7 of 8, from low to high. Drag the bars in the display too.", nullptr, 0},
   {"g8", "Zone 8", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the bands in zone 8 of 8, from low to high. Drag the bars in the display too.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_talk_mode[] = {"LFO", "Steps", "Envelope", "Manual"};
 inline const char* const kFxList_talk_sync[] = {"Hz", "1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/4T", "1/8T", "1/16T", "1/4.", "1/8.", "1/16."};
@@ -567,8 +579,8 @@ inline const FxParamSpec kFxPs_talk[] = {
   {"pos", "Position", 0.0f, 1.0f, 0.0f, PK::Lin, "", "Moves the mouth by hand. Route a macro, the wheel or an envelope here.", nullptr, 0},
   {"gain", "Gain", -12.0f, 12.0f, 0.0f, PK::Lin, " dB", "Output level.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_tune_key[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 inline const char* const kFxList_tune_scale[] = {"Chromatic", "Major", "Minor", "Harmonic minor", "Major pentatonic", "Minor pentatonic", "Blues", "Dorian", "Mixolydian", "Phrygian", "Whole tone", "Fifths", "Octaves"};
@@ -581,8 +593,8 @@ inline const FxParamSpec kFxPs_tune[] = {
   {"fine", "Fine", -100.0f, 100.0f, 0.0f, PK::Lin, " ct", "Fine tune in cents.", nullptr, 0},
   {"win", "Window", 20.0f, 80.0f, 35.0f, PK::Lin, " ms", "Grain size of the pitch shifter. Short is tight, long is smoother.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_fatcat_char[] = {"Shipped", "PurrOne stack"};
 inline const FxParamSpec kFxPs_fatcat[] = {
@@ -596,8 +608,8 @@ inline const FxParamSpec kFxPs_fatcat[] = {
   {"out", "Output", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Output level.", nullptr, 0},
   {"smooth", "Smooth", 0.0f, 100.0f, 35.0f, PK::Lin, " %", "Softens the top end the saturation adds (a shelf at 4.5 kHz, down to -9 dB). Raise it if the sound gets harsh.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const FxParamSpec kFxPs_dmaster[] = {
   {"drive", "Drive", 0.0f, 1.0f, 0.5f, PK::Lin, "", "How hard the three bands are compressed. Lowers the thresholds and raises the ratio together.", nullptr, 0},
@@ -614,8 +626,8 @@ inline const FxParamSpec kFxPs_dmaster[] = {
   {"ceil", "Ceiling", -12.0f, 0.0f, -1.4116f, PK::Lin, " dB", "Highest level the limiter (smooth clipper) lets through.", nullptr, 0},
   {"out", "Output", -12.0f, 6.0f, 0.0f, PK::Lin, " dB", "Level after the limiter.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_mbc_blim[] = {"Off", "On"};
 inline const char* const kFxList_mbc_lim[] = {"Off", "On"};
@@ -623,16 +635,16 @@ inline const FxParamSpec kFxPs_mbc[] = {
   {"x1", "Split 1", 40.0f, 500.0f, 120.0f, PK::Exp, " Hz", "Border between the low and low mid band.", nullptr, 0},
   {"x2", "Split 2", 300.0f, 6000.0f, 2000.0f, PK::Exp, " Hz", "Border between the low mid and high mid band.", nullptr, 0},
   {"x3", "Split 3", 2000.0f, 16000.0f, 8000.0f, PK::Exp, " Hz", "Border between the high mid and high band.", nullptr, 0},
-  {"t1", "Low threshold", -60.0f, 0.0f, -18.0f, PK::Lin, " dB", "Level where the low band starts to be compressed.", nullptr, 0},
+  {"t1", "Low thresh", -60.0f, 0.0f, -18.0f, PK::Lin, " dB", "Level where the low band starts to be compressed.", nullptr, 0},
   {"r1", "Low ratio", 1.0f, 20.0f, 2.0f, PK::Exp, "", "How strongly the low band is compressed above its threshold.", nullptr, 0},
   {"g1", "Low gain", -12.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the low band after compression. Half of the level lost to compression is given back automatically.", nullptr, 0},
-  {"t2", "Low mid threshold", -60.0f, 0.0f, -20.0f, PK::Lin, " dB", "Level where the low mid band starts to be compressed.", nullptr, 0},
-  {"r2", "Low mid ratio", 1.0f, 20.0f, 2.0f, PK::Exp, "", "How strongly the low mid band is compressed above its threshold.", nullptr, 0},
-  {"g2", "Low mid gain", -12.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the low mid band after compression. Half of the level lost to compression is given back automatically.", nullptr, 0},
-  {"t3", "High mid threshold", -60.0f, 0.0f, -22.0f, PK::Lin, " dB", "Level where the high mid band starts to be compressed.", nullptr, 0},
-  {"r3", "High mid ratio", 1.0f, 20.0f, 2.5f, PK::Exp, "", "How strongly the high mid band is compressed above its threshold.", nullptr, 0},
-  {"g3", "High mid gain", -12.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the high mid band after compression. Half of the level lost to compression is given back automatically.", nullptr, 0},
-  {"t4", "High threshold", -60.0f, 0.0f, -24.0f, PK::Lin, " dB", "Level where the high band starts to be compressed.", nullptr, 0},
+  {"t2", "LoMid thresh", -60.0f, 0.0f, -20.0f, PK::Lin, " dB", "Level where the low mid band starts to be compressed.", nullptr, 0},
+  {"r2", "LoMid ratio", 1.0f, 20.0f, 2.0f, PK::Exp, "", "How strongly the low mid band is compressed above its threshold.", nullptr, 0},
+  {"g2", "LoMid gain", -12.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the low mid band after compression. Half of the level lost to compression is given back automatically.", nullptr, 0},
+  {"t3", "HiMid thresh", -60.0f, 0.0f, -22.0f, PK::Lin, " dB", "Level where the high mid band starts to be compressed.", nullptr, 0},
+  {"r3", "HiMid ratio", 1.0f, 20.0f, 2.5f, PK::Exp, "", "How strongly the high mid band is compressed above its threshold.", nullptr, 0},
+  {"g3", "HiMid gain", -12.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the high mid band after compression. Half of the level lost to compression is given back automatically.", nullptr, 0},
+  {"t4", "High thresh", -60.0f, 0.0f, -24.0f, PK::Lin, " dB", "Level where the high band starts to be compressed.", nullptr, 0},
   {"r4", "High ratio", 1.0f, 20.0f, 2.0f, PK::Exp, "", "How strongly the high band is compressed above its threshold.", nullptr, 0},
   {"g4", "High gain", -12.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the high band after compression. Half of the level lost to compression is given back automatically.", nullptr, 0},
   {"att", "Attack", 0.25f, 4.0f, 1.0f, PK::Exp, " x", "Scales the attack of all bands. Lows react slower than highs.", nullptr, 0},
@@ -643,8 +655,21 @@ inline const FxParamSpec kFxPs_mbc[] = {
   {"lim", "Output limiter", 0.0f, 1.0f, 1.0f, PK::List, "", "Lookahead limiter on the summed bands.", kFxList_mbc_lim, 2},
   {"ceil", "Ceiling", -6.0f, 0.0f, -0.3f, PK::Lin, " dB", "The level the output limiter never goes above.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
+  {"a1", "Low attack", 0.1f, 200.0f, 30.0f, PK::Exp, " ms", "How fast this band reacts. Attack scales all four.", nullptr, 0},
+  {"a2", "LoMid attack", 0.1f, 200.0f, 15.0f, PK::Exp, " ms", "How fast this band reacts. Attack scales all four.", nullptr, 0},
+  {"a3", "HiMid attack", 0.1f, 200.0f, 8.0f, PK::Exp, " ms", "How fast this band reacts. Attack scales all four.", nullptr, 0},
+  {"a4", "High attack", 0.1f, 200.0f, 4.0f, PK::Exp, " ms", "How fast this band reacts. Attack scales all four.", nullptr, 0},
+  {"l1", "Low release", 0.5f, 1000.0f, 200.0f, PK::Exp, " ms", "How fast this band lets go. All the way down is automatic: it follows how hard the band is working. Release scales all four.", nullptr, 0},
+  {"l2", "LoMid release", 0.5f, 1000.0f, 150.0f, PK::Exp, " ms", "How fast this band lets go. All the way down is automatic: it follows how hard the band is working. Release scales all four.", nullptr, 0},
+  {"l3", "HiMid release", 0.5f, 1000.0f, 100.0f, PK::Exp, " ms", "How fast this band lets go. All the way down is automatic: it follows how hard the band is working. Release scales all four.", nullptr, 0},
+  {"l4", "High release", 0.5f, 1000.0f, 80.0f, PK::Exp, " ms", "How fast this band lets go. All the way down is automatic: it follows how hard the band is working. Release scales all four.", nullptr, 0},
+  {"o1", "Low band", 0.0f, 1.0f, 1.0f, PK::Int, "", "Off lets this band pass untouched.", nullptr, 0},
+  {"o2", "LoMid band", 0.0f, 1.0f, 1.0f, PK::Int, "", "Off lets this band pass untouched.", nullptr, 0},
+  {"o3", "HiMid band", 0.0f, 1.0f, 1.0f, PK::Int, "", "Off lets this band pass untouched.", nullptr, 0},
+  {"o4", "High band", 0.0f, 1.0f, 1.0f, PK::Int, "", "Off lets this band pass untouched.", nullptr, 0},
+  {"lrel", "Limit release", 5.0f, 500.0f, 60.0f, PK::Exp, " ms", "How fast the band limiters let go.", nullptr, 0},
 };
 inline const char* const kFxList_mbdist_lt[] = {"Clean", "Soft", "Hard", "Tube", "Fold", "Tape", "Diode", "Rectify", "Sine", "Fuzz", "Asym"};
 inline const char* const kFxList_mbdist_mt[] = {"Clean", "Soft", "Hard", "Tube", "Fold", "Tape", "Diode", "Rectify", "Sine", "Fuzz", "Asym"};
@@ -663,8 +688,8 @@ inline const FxParamSpec kFxPs_mbdist[] = {
   {"hg", "High level", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the high band after the drive.", nullptr, 0},
   {"out", "Output", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Output level.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_wider_mode[] = {"Simple", "Mono safe", "Haas", "Doubler", "Stereoize", "Disperse"};
 inline const FxParamSpec kFxPs_wider[] = {
@@ -674,8 +699,8 @@ inline const FxParamSpec kFxPs_wider[] = {
   {"size", "Size", 1.0f, 40.0f, 12.0f, PK::Exp, " ms", "Delay used by Mono safe, Haas and Doubler. Short is tight and phasey, long is wide and loose.", nullptr, 0},
   {"bass", "Bass mono", 20.0f, 500.0f, 120.0f, PK::Exp, " Hz", "Keeps everything below this in the centre so the low end stays solid. 20 Hz is off.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const FxParamSpec kFxPs_mbw[] = {
   {"x1", "Low split", 40.0f, 1000.0f, 150.0f, PK::Exp, " Hz", "Border between the low and mid band. Below it the Low width applies: 0 makes the bass mono.", nullptr, 0},
@@ -688,8 +713,8 @@ inline const FxParamSpec kFxPs_mbw[] = {
   {"sd", "Side drive", 0.0f, 1.0f, 0.0f, PK::Lin, "", "Soft saturation on the sides: the width gets thicker and louder. Oversampled.", nullptr, 0},
   {"out", "Output", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Output level.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_purr_type[] = {"Plate", "Hall", "Velvet", "Room", "Chamber", "Arena", "Spring", "Gated", "Reverse"};
 inline const char* const kFxList_purr_lmode[] = {"Hall", "Random Hall", "Plate", "Chamber", "Room"};
@@ -715,8 +740,8 @@ inline const FxParamSpec kFxPs_purr[] = {
   {"lc", "Low cut", 20.0f, 1000.0f, 120.0f, PK::Exp, " Hz", "Removes lows from the reverb only. 20 Hz is off.", nullptr, 0},
   {"hc", "High cut", 1000.0f, 20000.0f, 20000.0f, PK::Exp, " Hz", "Removes highs from the reverb only. 20 kHz is off.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 0.3f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_sdelay_time[] = {"1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/4T", "1/8T", "1/16T", "1/4.", "1/8.", "1/16."};
 inline const char* const kFxList_sdelay_at[] = {"Off", "Gain", "Pan", "Low pass", "High pass", "Band pass", "Ring mod", "Crush", "Drive", "Flanger"};
@@ -762,8 +787,8 @@ inline const FxParamSpec kFxPs_sdelay[] = {
   {"b7", "Slot B step 7", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Slot B, step 7. Drag the bars in the display.", nullptr, 0},
   {"b8", "Slot B step 8", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Slot B, step 8. Drag the bars in the display.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 0.35f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_thick_char[] = {"Clean", "Tube", "Transformer"};
 inline const FxParamSpec kFxPs_thick[] = {
@@ -776,8 +801,8 @@ inline const FxParamSpec kFxPs_thick[] = {
   {"silk", "Silk", 0.0f, 1.0f, 0.2f, PK::Lin, "", "Softens the very top so the extra density never gets harsh.", nullptr, 0},
   {"out", "Output", -12.0f, 12.0f, 0.0f, PK::Lin, " dB", "Output level.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_lapcat_mode[] = {"Compress", "Limit"};
 inline const char* const kFxList_lapcat_link[] = {"Off", "On"};
@@ -790,8 +815,8 @@ inline const FxParamSpec kFxPs_lapcat[] = {
   {"link", "Stereo link", 0.0f, 1.0f, 1.0f, PK::List, "", "On: one gain for both sides, the image stays put. Off: each side levels on its own.", kFxList_lapcat_link, 2},
   {"quality", "Quality", 0.0f, 1.0f, 0.0f, PK::List, "", "Oversampling around the tube stage. 8x is cleaner on bright sounds and uses a little more CPU. Same 30 sample latency.", kFxList_lapcat_quality, 2},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_purrvc_tube[] = {"Kit Cat 12AU7", "Tabby Tom 12AU7 aged", "Tuxedo 12AT7", "Old Tux 12AT7 aged", "Gold Cat 12AX7", "Meowlard 12AX7", "Bengal 12AX7", "Black Cat 12AX7", "Snowy 12AX7", "Alley Cat 12AX7 aged"};
 inline const char* const kFxList_purrvc_volt[] = {"Normal", "High"};
@@ -812,8 +837,8 @@ inline const FxParamSpec kFxPs_purrvc[] = {
   {"match", "Level match", 0.0f, 1.0f, 1.0f, PK::List, "", "On: the output keeps the loudness of the input, so Gain, Colour and Voicing change the tone, not the level (Output still sets the final level). Off: the output is only turned down by the gain.", kFxList_purrvc_match, 2},
   {"out", "Output", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Output level.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const FxParamSpec kFxPs_unison[] = {
   {"voices", "Voices", 2.0f, 8.0f, 4.0f, PK::Int, "", "How many copies.", nullptr, 0},
@@ -821,8 +846,8 @@ inline const FxParamSpec kFxPs_unison[] = {
   {"spread", "Width", 0.0f, 1.0f, 0.8f, PK::Lin, "", "How far the copies spread left and right.", nullptr, 0},
   {"win", "Grain", 15.0f, 60.0f, 30.0f, PK::Lin, " ms", "Length of the pitch shifter grains: shorter is tighter on fast notes, longer is smoother on pads.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_rotary_speed[] = {"Slow", "Fast"};
 inline const FxParamSpec kFxPs_rotary[] = {
@@ -832,8 +857,8 @@ inline const FxParamSpec kFxPs_rotary[] = {
   {"horn", "Horn / drum", 0.0f, 1.0f, 0.5f, PK::Lin, "", "Balance between the horn (highs) and the drum (lows).", nullptr, 0},
   {"width", "Mic width", 0.0f, 1.0f, 0.8f, PK::Lin, "", "How far apart the two microphones are: 0 is mono.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_xdelay_sync[] = {"Hz", "1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/4T", "1/8T", "1/16T", "1/4.", "1/8.", "1/16."};
 inline const FxParamSpec kFxPs_xdelay[] = {
@@ -845,8 +870,8 @@ inline const FxParamSpec kFxPs_xdelay[] = {
   {"lc", "Low cut", 20.0f, 2000.0f, 120.0f, PK::Exp, " Hz", "Removes lows from the repeats.", nullptr, 0},
   {"hc", "High cut", 500.0f, 20000.0f, 7000.0f, PK::Exp, " Hz", "Darkens each repeat.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 0.3f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_vocal_mode[] = {"Chipmunk", "Monster", "Opera", "Choir", "Robot", "Whisper"};
 inline const FxParamSpec kFxPs_vocal[] = {
@@ -857,8 +882,8 @@ inline const FxParamSpec kFxPs_vocal[] = {
   {"rate", "Vib rate", 2.0f, 8.0f, 5.5f, PK::Lin, " Hz", "Speed of the vibrato.", nullptr, 0},
   {"bright", "Brightness", -1.0f, 1.0f, 0.0f, PK::Lin, "", "Moves the vowel formants up (brighter, smaller singer) or down (darker, bigger singer).", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 0.7f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const FxParamSpec kFxPs_eqa[] = {
   {"hp", "High-pass", 20.0f, 500.0f, 20.0f, PK::Exp, " Hz", "Cuts everything below this. 20 Hz is off.", nullptr, 0},
@@ -914,8 +939,8 @@ inline const FxParamSpec kFxPs_dbdist[] = {
   {"hg", "High level", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of the high band after the drive.", nullptr, 0},
   {"out", "Output", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Output level.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_dcol_t[] = {"Soft", "Hard", "Tube", "Fold", "Tape", "Diode", "Rectify", "Sine", "Fuzz", "Asym"};
 inline const FxParamSpec kFxPs_dcol[] = {
@@ -928,8 +953,8 @@ inline const FxParamSpec kFxPs_dcol[] = {
   {"rel", "Release", 10.0f, 800.0f, 120.0f, PK::Exp, " ms", "How fast it goes away.", nullptr, 0},
   {"out", "Output", -24.0f, 12.0f, 0.0f, PK::Lin, " dB", "Output level.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_charfx_type[] = {"Warm Boost", "Vintage 1", "Vintage 2", "Vintage 3", "Pad Opener", "Lead Enhancer", "Bass Enhancer", "Stereo Widener", "Speaker Cab"};
 inline const FxParamSpec kFxPs_charfx[] = {
@@ -938,8 +963,8 @@ inline const FxParamSpec kFxPs_charfx[] = {
   {"tune", "Tune", -1.0f, 1.0f, 0.0f, PK::Lin, "", "Moves all the tone points up or down by up to an octave.", nullptr, 0},
   {"out", "Output", -12.0f, 12.0f, 0.0f, PK::Lin, " dB", "Output level.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_deck_mode[] = {"Cassette", "VHS", "Vinyl"};
 inline const FxParamSpec kFxPs_deck[] = {
@@ -952,8 +977,8 @@ inline const FxParamSpec kFxPs_deck[] = {
   {"noise", "Noise", 0.0f, 1.0f, 0.2f, PK::Lin, "", "Tape hiss (Cassette), hiss and hum (VHS) or surface rumble (Vinyl).", nullptr, 0},
   {"crackle", "Crackle", 0.0f, 1.0f, 0.2f, PK::Lin, "", "Clicks and pops. Strongest in Vinyl mode.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_split_mode[] = {"Frequency", "Mid / Side"};
 inline const FxParamSpec kFxPs_split[] = {
@@ -966,8 +991,8 @@ inline const FxParamSpec kFxPs_split[] = {
   {"g4", "Band 4 level", -60.0f, 12.0f, 0.0f, PK::Lin, " dB", "Level of band 4 after its chain.", nullptr, 0},
   {"mode", "Split by", 0.0f, 1.0f, 0.0f, PK::List, "", "Frequency: 2 to 4 bands by pitch range. Mid / Side: part 1 is the centre of the sound, part 2 the sides. Put an EQ, a reverb or a drive on only one of them, and set each level.", kFxList_split_mode, 2},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const char* const kFxList_mfilt_mode[] = {"Low pass", "High pass", "Band pass", "Notch", "Formant"};
 inline const char* const kFxList_mfilt_slope[] = {"6 dB", "12 dB", "18 dB", "24 dB", "36 dB", "48 dB", "60 dB", "72 dB", "84 dB", "96 dB"};
@@ -980,14 +1005,14 @@ inline const FxParamSpec kFxPs_mfilt[] = {
   {"vowel", "Vowel", 0.0f, 4.0f, 0.0f, PK::Lin, "", "Formant: slides through A, E, I, O and U.", nullptr, 0},
   {"drive", "Drive", 0.0f, 24.0f, 0.0f, PK::Lin, " dB", "Warm saturation in front of the filter.", nullptr, 0},
   {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
-  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
-  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the centre (mid) of the sound gets. Left of the middle fades it out, the middle is all of it, right of the middle makes the centre louder by up to 12 dB. The sides stay as they are.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 2.0f, 1.0f, PK::Lin, "", "How much of the effect the sides of the sound get. Left of the middle fades it out, the middle is all of it, right of the middle makes the sides louder by up to 12 dB. The centre stays as it is.", nullptr, 0},
 };
 inline const FxSpec kFx[kNumFxTypes] = {
   {"eq", "EQ", "EQ", "Four band EQ with high-pass and low-pass. Clean and phase-friendly.", 12, kFxPs_eq, -1, false},
   {"comp", "Compressor", "Dynamics", "Smooth feed-forward compressor with soft knee and parallel mix.", 9, kFxPs_comp, 6, false},
   {"maxi", "Maximizer", "Dynamics", "Loudness maximizer: push the level up against a ceiling with a soft clipper.", 7, kFxPs_maxi, 4, false},
-  {"squeeze", "OTT Squeeze", "Dynamics", "Three band up and down compressor. Loud parts go down, quiet parts come up: dense and loud.", 12, kFxPs_squeeze, 9, false},
+  {"squeeze", "OTT Squeeze", "Dynamics", "Three band up and down compressor. Loud parts go down, quiet parts come up: dense and loud. Drag the edges and the blocks of every band.", 24, kFxPs_squeeze, 9, false},
   {"pump", "Pump", "Rhythm", "Tempo locked volume pump, like sidechain from a kick. Needs no kick.", 8, kFxPs_pump, 5, false},
   {"tgate", "Trance Gate", "Rhythm", "Step gate for rhythmic chopping. Draw the 16 steps on the page: on or off, a level per step and a decay per step.", 8, kFxPs_tgate, 5, false},
   {"trans", "Transient", "Dynamics", "Shape the punch and the tail of a sound separately.", 5, kFxPs_trans, 2, false},
@@ -998,7 +1023,7 @@ inline const FxSpec kFx[kNumFxTypes] = {
   {"fshift", "Freq Shifter", "Modulation", "Moves every frequency up or down by a fixed amount in Hz. Metallic, inharmonic and weird.", 6, kFxPs_fshift, 3, false},
   {"ring", "Ring Mod", "Modulation", "Multiplies the sound with an oscillator for bell-like and robot tones.", 5, kFxPs_ring, 2, false},
   {"vowel", "Vowel", "Filter", "Talking filter. Morphs through A, E, I, O, U.", 8, kFxPs_vowel, 5, false},
-  {"filt", "Filter", "Filter", "All 47 filters from the synth, usable on any track or band.", 9, kFxPs_filt, 6, false},
+  {"filt", "Filter", "Filter", "All the filters of the synth. Low pass and high pass go up to 96 dB per octave.", 9, kFxPs_filt, 6, false},
   {"chorus", "Chorus", "Modulation", "Nine chorus modes: classic, ensemble, dimension, vibrato, BBD, Juno I, II and I+II style, and Virus style.", 11, kFxPs_chorus, 8, false},
   {"flanger", "Flanger", "Modulation", "Short swept delay with feedback. Jet sweeps and metallic ringing.", 10, kFxPs_flanger, 7, false},
   {"phaser", "Phaser", "Modulation", "Swirling notches. Four to twelve stages with feedback.", 10, kFxPs_phaser, 7, false},
@@ -1025,7 +1050,7 @@ inline const FxSpec kFx[kNumFxTypes] = {
   {"tune", "Autotune", "Voice", "Pulls what you play onto a key and scale. It knows the notes from the synth itself, so there is no detection and no delay. With glide or pitch bend it gives the stepped, hard-tuned sound. Best on single lines.", 10, kFxPs_tune, 7, false},
   {"fatcat", "Fat Cat", "Drive", "The Studio 87 Fat Cat saturator: thick, smooth saturation that keeps the dynamics at any level, with Transistor, Grit and Fuzz stages on top.", 12, kFxPs_fatcat, 9, false},
   {"dmaster", "MB Comp Limiter", "Dynamics", "Three band glue compressor into a smooth clipping limiter, blended with the dry sound. Loud, dense and pumping without losing the punch.", 16, kFxPs_dmaster, 13, false},
-  {"mbc", "MultiPaw Comp", "Dynamics", "Four band compressor with band limiters and an output limiter, in the style of the classic dance mastering multiband. Mix at 50% gives parallel compression.", 25, kFxPs_mbc, 22, false},
+  {"mbc", "MultiPaw Comp Limiter", "Dynamics", "Four band compressor and limiter, in the style of the classic dance mastering multiband. Home of Trance Master 2.", 38, kFxPs_mbc, 22, false},
   {"mbdist", "Multiband Drive", "Drive", "Three bands, each with its own distortion curve, drive and level: keep the sub clean, crunch the mids and add air on top. Oversampled and anti-aliased.", 15, kFxPs_mbdist, 12, false},
   {"wider", "Widener", "Width", "Six ways to widen a sound: plain width, a mono safe widener, Haas delay, a doubler, stereoize and disperse. The display shows how well it folds to mono.", 8, kFxPs_wider, 5, false},
   {"mbw", "Multiband Widener", "Width", "Stereo width per band: keep the lows mono, leave the mids, open the highs. Stereoize makes width where there is none, and stays mono safe. Mid and side drive add density.", 12, kFxPs_mbw, 9, false},
@@ -1052,7 +1077,7 @@ namespace fxp {
 namespace eq { enum { p_hp = 0, p_lf = 1, p_lg = 2, p_m1f = 3, p_m1g = 4, p_m1q = 5, p_m2f = 6, p_m2g = 7, p_m2q = 8, p_hf = 9, p_hg = 10, p_lp = 11 }; }
 namespace comp { enum { p_thr = 0, p_ratio = 1, p_att = 2, p_rel = 3, p_knee = 4, p_makeup = 5, p_mix = 6, p_wmid = 7, p_wside = 8 }; }
 namespace maxi { enum { p_gain = 0, p_ceil = 1, p_rel = 2, p_soft = 3, p_mix = 4, p_wmid = 5, p_wside = 6 }; }
-namespace squeeze { enum { p_depth = 0, p_time = 1, p_xlo = 2, p_xhi = 3, p_lowg = 4, p_midg = 5, p_highg = 6, p_in = 7, p_out = 8, p_mix = 9, p_wmid = 10, p_wside = 11 }; }
+namespace squeeze { enum { p_depth = 0, p_time = 1, p_xlo = 2, p_xhi = 3, p_lowg = 4, p_midg = 5, p_highg = 6, p_in = 7, p_out = 8, p_mix = 9, p_wmid = 10, p_wside = 11, p_t = 12, p_b = 15, p_p = 18, p_u = 21 }; }
 namespace pump { enum { p_div = 0, p_depth = 1, p_attack = 2, p_release = 3, p_curve = 4, p_mix = 5, p_wmid = 6, p_wside = 7 }; }
 namespace tgate { enum { p_div = 0, p_depth = 1, p_smooth = 2, p_swing = 3, p_decay = 4, p_mix = 5, p_wmid = 6, p_wside = 7 }; }
 namespace trans { enum { p_attack = 0, p_sustain = 1, p_mix = 2, p_wmid = 3, p_wside = 4 }; }
@@ -1090,7 +1115,7 @@ namespace talk { enum { p_mode = 0, p_rate = 1, p_sync = 2, p_steps = 3, p_s1 = 
 namespace tune { enum { p_key = 0, p_scale = 1, p_speed = 2, p_amount = 3, p_shift = 4, p_fine = 5, p_win = 6, p_mix = 7, p_wmid = 8, p_wside = 9 }; }
 namespace fatcat { enum { p_drive = 0, p_xs = 1, p_grit = 2, p_fuzz = 3, p_color = 4, p_turbo = 5, p_char = 6, p_out = 7, p_smooth = 8, p_mix = 9, p_wmid = 10, p_wside = 11 }; }
 namespace dmaster { enum { p_drive = 0, p_clip = 1, p_low = 2, p_mid = 3, p_high = 4, p_xlo = 5, p_xhi = 6, p_thr = 7, p_knee = 8, p_att = 9, p_rel = 10, p_ceil = 11, p_out = 12, p_mix = 13, p_wmid = 14, p_wside = 15 }; }
-namespace mbc { enum { p_x1 = 0, p_x2 = 1, p_x3 = 2, p_t1 = 3, p_r1 = 4, p_g1 = 5, p_t2 = 6, p_r2 = 7, p_g2 = 8, p_t3 = 9, p_r3 = 10, p_g3 = 11, p_t4 = 12, p_r4 = 13, p_g4 = 14, p_att = 15, p_rel = 16, p_knee = 17, p_blim = 18, p_out = 19, p_lim = 20, p_ceil = 21, p_mix = 22, p_wmid = 23, p_wside = 24 }; }
+namespace mbc { enum { p_x1 = 0, p_x2 = 1, p_x3 = 2, p_t1 = 3, p_r1 = 4, p_g1 = 5, p_t2 = 6, p_r2 = 7, p_g2 = 8, p_t3 = 9, p_r3 = 10, p_g3 = 11, p_t4 = 12, p_r4 = 13, p_g4 = 14, p_att = 15, p_rel = 16, p_knee = 17, p_blim = 18, p_out = 19, p_lim = 20, p_ceil = 21, p_mix = 22, p_wmid = 23, p_wside = 24, p_a = 25, p_l = 29, p_o = 33, p_lrel = 37 }; }
 namespace mbdist { enum { p_x1 = 0, p_x2 = 1, p_lt = 2, p_ld = 3, p_lg = 4, p_mt = 5, p_md = 6, p_mg = 7, p_ht = 8, p_hd = 9, p_hg = 10, p_out = 11, p_mix = 12, p_wmid = 13, p_wside = 14 }; }
 namespace wider { enum { p_mode = 0, p_width = 1, p_amt = 2, p_size = 3, p_bass = 4, p_mix = 5, p_wmid = 6, p_wside = 7 }; }
 namespace mbw { enum { p_x1 = 0, p_x2 = 1, p_wl = 2, p_wm = 3, p_wh = 4, p_st = 5, p_md = 6, p_sd = 7, p_out = 8, p_mix = 9, p_wmid = 10, p_wside = 11 }; }

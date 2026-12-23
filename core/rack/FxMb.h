@@ -35,15 +35,15 @@ struct FxMbcI : FxInst {
   void prepare(double sr) override { ll.reset(new LookLim(sr)); adl.assign((size_t)ll->M, 0.f); adr.assign((size_t)ll->M, 0.f); aw = 0; }
   void proc(float* L, float* R, int n, const FxPar& P, const FxNode&, int) override {
     namespace q = fxp::mbc; if (!ll) return; const double sr = E->sr; f[0] = P(q::p_x1); f[1] = P(q::p_x2); f[2] = P(q::p_x3); x.set(f, sr); x.split(L, R, n, bb);
-    static const double A[4] = {30, 15, 8, 4}, RL[4] = {200, 150, 100, 80}; static const int TI[4] = {q::p_t1, q::p_t2, q::p_t3, q::p_t4}, RI[4] = {q::p_r1, q::p_r2, q::p_r3, q::p_r4}, GI[4] = {q::p_g1, q::p_g2, q::p_g3, q::p_g4};
-    const double as = P(q::p_att), rs = P(q::p_rel), kn = std::max(P(q::p_knee), .01), og = dbv(P(q::p_out)); const bool bl_ = P.ix(q::p_blim) > 0, lim = P.ix(q::p_lim) > 0; double at[4], rl[4], thr[4], ir[4], mk[4];
-    for (int b = 0; b < 4; b++) { thr[b] = P(TI[b]); ir[b] = 1 / P(RI[b]) - 1; mk[b] = dbv(thr[b] * ir[b] * .5 + P(GI[b])); at[b] = std::exp(-1 / (sr * A[b] * as * .001));
-      const double rm = rs < .05 ? 60 + 40 * std::fabs(g[b]) : RL[b] * rs; rl[b] = std::exp(-1 / (sr * rm * .001)); }
-    const double lr = std::exp(-1 / (sr * .06)); double gmin = 0;
+    static const int TI[4] = {q::p_t1, q::p_t2, q::p_t3, q::p_t4}, RI[4] = {q::p_r1, q::p_r2, q::p_r3, q::p_r4}, GI[4] = {q::p_g1, q::p_g2, q::p_g3, q::p_g4};
+    const double as = P(q::p_att), rs = P(q::p_rel), kn = std::max(P(q::p_knee), .01), og = dbv(P(q::p_out)); const bool bl_ = P.ix(q::p_blim) > 0, lim = P.ix(q::p_lim) > 0; double at[4], rl[4], thr[4], ir[4], mk[4]; bool bon[4];
+    for (int b = 0; b < 4; b++) { thr[b] = P(TI[b]); ir[b] = 1 / P(RI[b]) - 1; mk[b] = dbv(thr[b] * ir[b] * .5 + P(GI[b])); at[b] = std::exp(-1 / (sr * P(q::p_a + b) * as * .001)); bon[b] = P(q::p_o + b) > .5;
+      const double lb = P(q::p_l + b), rm = rs < .05 ? 60 + 40 * std::fabs(g[b]) : (lb < .6 ? 30 + 8 * std::fabs(g[b]) : lb) * rs; rl[b] = std::exp(-1 / (sr * rm * .001)); }
+    const double lr = std::exp(-1 / (sr * P(q::p_lrel) * .001)); double gmin = 0;
     for (int i = 0; i < n; i++) {
       double ol = 0, orr = 0;
       for (int b = 0; b < 4; b++) {
-        double yl = bb[b][0][i], yr = bb[b][1][i]; const double lv = 20 * std::log10(std::max(std::fabs(yl), std::fabs(yr)) + 1e-9);
+        double yl = bb[b][0][i], yr = bb[b][1][i]; if (!bon[b]) { ol += yl; orr += yr; g[b] = 0; continue; } const double lv = 20 * std::log10(std::max(std::fabs(yl), std::fabs(yr)) + 1e-9);
         double ee = e[b]; ee = lv > ee ? at[b] * ee + (1 - at[b]) * lv : rl[b] * ee + (1 - rl[b]) * lv; e[b] = ee;
         const double ov = ee - thr[b]; double grr; if (2 * ov < -kn) grr = 0; else if (2 * std::fabs(ov) <= kn) { const double t = ov + kn / 2; grr = ir[b] * t * t / (2 * kn); } else grr = ir[b] * ov;
         g[b] = grr; if (grr < gmin) gmin = grr; const double gl = dbv(grr) * mk[b]; yl *= gl; yr *= gl;

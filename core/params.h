@@ -45,9 +45,9 @@ static const char* const N_FMOP = "Soft Two|E-Piano|Bell|Brass|Slap Bass|Glass|O
 static const char* const N_WARP = "None|Bend|Mirror|Sync|Squeeze|Self PM|Skew|Window";
 static const char* const N_SHIN = "Sine|Triangle";
 static const char* const N_FTYPE = "Ladder 24|Ladder Full 24|Prowl 24|Claw LP 12|Claw HP 12|Cream Morph 12|Cream BP 12|Clean LP 12|Clean HP 12|Clean BP 12|Clean Notch 12|Clean LP 24|Clean HP 24|Clean BP 24|Clean Notch 24|Multi Morph";
-// rest of the filter list: models from our Whiskerwave plugin, numbers 1 to 59
-inline const char* ftypes() { static Str<1400> t; if (! t.n) { t.a (N_FTYPE); for (int i = 1; i < whisker::kNumFilterTypes; ++i) { t.c ('|').a (whisker::kFilterNames[i]); } } return t.s; }
-enum { NFT = 16 + 59 };
+// rest of the filter list: models from our Whiskerwave plugin, then the steeper slopes
+inline const char* ftypes() { static Str<2000> t; if (! t.n) { t.a (N_FTYPE); for (int i = 1; i < whisker::kNumFilterTypes; ++i) { t.c ('|').a (whisker::kFilterNames[i]); } } return t.s; }
+enum { NFT = 16 + whisker::kNumFilterTypes - 1 };
 static const char* const N_LSHP = "Triangle|Sine|Saw|Ramp|Square|Step Random|Smooth Random|Exp Triangle|Exp Saw|Bump";
 static const char* const N_DIV = "8 bar|4 bar|2 bar|1 bar|1/2 D|1/2|1/2 T|1/4 D|1/4|1/4 T|1/8 D|1/8|1/8 T|1/16 D|1/16|1/16 T|1/32|1/64";
 static const char* const N_SRC = "None|Env Filter A|Env Filter B|Env Amp|Env Free|LFO Filter A|LFO Filter B|LFO Amp|LFO Pitch|LFO Shape|Velocity|Key|Mod wheel|Aftertouch|Pitch bend|Random|Voice card|Unison place|Lane A|Lane B|Lane C|Lane D|Pad X|Pad Y|Pad distance|Pad angle|Macro 1|Macro 2|Macro 3|Macro 4|Macro 5|Macro 6|Macro 7|Macro 8|Processor 1|Processor 2|Processor 3|Processor 4|Full on|Slide";
@@ -243,6 +243,8 @@ inline void valText (int i, float v, const float* all, Str<28>& o)
     if (p.unit == U_RACK)
     {
         const int g = i < GB ? P_INS + (k - P_INS) / RN * RN : i - (i - GB - G_RK) % RN, j = i < GB ? (k - P_INS) % RN - R_P : (i - GB - G_RK) % RN - R_P; const int ty = rnd (L[g]); if (ty < 1 || j >= modSpec (ty).np) { o.a ("-"); return; } const auto& s = modSpec (ty).ps[j]; const float x = specV (s, v);
+        if (seq (s.key, "wmid") || seq (s.key, "wside")) { if (x > 1.004f) o.c ('+').f ((x - 1) * 12, 1).a (" dB"); else if (x < .004f) o.a ("Off"); else o.f (x * 100, 0).a ("%"); return; }
+        if (seq (s.unit, " ms") && s.mn == .5f && x < .6f) { o.a ("Auto"); return; }
         if (s.items) { o.a (s.items[icl (rnd (x - s.mn), 0, s.nItems - 1)]); return; } if (s.kind == whisker::PK::Int) { if (s.mn == 0 && s.mx == 1) o.a (x > .5f ? "On" : "Off"); else o.i (rnd (x)).a (s.unit); return; }
         if (! *s.unit && s.mx <= 1.001f && s.mx > .5f && s.mn >= -1.001f) { o.f (x * 100, 0).a ("%"); return; } if (seq (s.unit, " Hz") && x >= 1000) { o.f (x / 1000, 2).a (" kHz"); return; } const float a = fab (x); o.f (x, a >= 100 ? 0 : a >= 10 ? 1 : 2).a (s.unit); return;
     }

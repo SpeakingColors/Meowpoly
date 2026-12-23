@@ -1,6 +1,7 @@
 // All 47 filter types of the mockup (port of dsp_filt.js). Stereo, own implementations.
 #pragma once
 #include "Dsp.h"
+#include "FilterInfo.h"
 namespace whisker {
 inline const double kFormants[5][3] = {{800, 1150, 2900}, {400, 1600, 2700}, {270, 2140, 2950}, {450, 830, 2830}, {325, 700, 2530}};
 // extra high-pass and low-pass after a filter: Butterworth, 1 to 16 poles (6 to 96 dB per octave), same maths as CutChain in dsp_filt.js
@@ -55,7 +56,7 @@ struct VFilt {
     set0(t, fcut, rs_, drv, mx, sr_, shp, dmode); fresh = false;
     if (!same) { rs = 0; return; }
     if (nb < 1) nb = 32; const double inv = 1.0 / nb;
-    nc = ((t >= 2 && t <= 4) || (t >= 6 && t <= 13) || t == 19 || (t >= 29 && t <= 32) || (t >= 37 && t <= 41) || (t >= 43 && t <= 45) || t == 20 || t == 48 || t == 50 || t == 51 || t == 53 || t == 54 || t == 55) ? 16 : 0;
+    nc = ((t >= 2 && t <= 4) || (t >= 6 && t <= 13) || t == 19 || (t >= 29 && t <= 32) || (t >= 37 && t <= 41) || (t >= 43 && t <= 45) || t == 20 || t == 48 || t == 50 || t == 51 || t == 53 || t == 54 || t == 55) ? 16 : t >= 60 ? 32 : 0;
     nap = (t >= 33 && t <= 36) ? 12 : 0; nw = (t == 39 || t == 40) ? 4 : 0;
     for (int i = 0; i < nc; i++) { tc[i] = c[i]; dc[i] = (c[i] - oc[i]) * inv; c[i] = oc[i]; }
     for (int i = 0; i < kNS; i++) { ts[i] = *scp[i]; ds[i] = (ts[i] - os[i]) * inv; *scp[i] = os[i]; }
@@ -71,7 +72,8 @@ struct VFilt {
   void set0(int t, double fcut, double rs_, double drv, double mx, double sr_, double shp, int dmode) {
     type = t; sr = sr_; mix = mx; res = rs_; sh = shp; dm = dmode; dg = 1 + drv * 7; mk = 1 / std::sqrt(dg);
     fcut = clampd(fcut, 20, sr * .45); fc = fcut; const double q = 2 - 1.96 * res;
-    if (t == 1 || t == 5 || t == 46) { a = 1 - std::exp(-kTau * fcut / sr); G = res * 2 - 1; }
+    if (t >= 60) { const int N = steepPoles(t), m = N / 2; for (int i = 0; i < m; i++) su(i, fcut, 2 * std::sin(kPi * (2 * (m - 1 - i) + 1) / (2 * N)) * (i == m - 1 ? 1 - .9 * res : 1)); }   // Butterworth, the sharpest pair last carries the resonance
+    else if (t == 1 || t == 5 || t == 46) { a = 1 - std::exp(-kTau * fcut / sr); G = res * 2 - 1; }
     else if (t >= 56 && t <= 59) { const double g = std::tan(kPi * fcut / sr); gg = g / (1 + g); kfb = res * 4.3; }
     else if (t == 47 || t == 49 || t == 52) { const double g = std::tan(kPi * fcut / sr); gg = g / (1 + g); kfb = res * (t == 47 ? 4.2 : t == 49 ? 3.9 : 4.0); }
     else if (t == 48) su(0, fcut, 1.35);
@@ -140,6 +142,7 @@ struct VFilt {
   double o4p(int ch, double x, double (*fn)(double, double, double), double a_) { ov4.prep(sr); return ov4.p(ch, x, fn, a_, 0); }
   double one(int ch, double x) {
     const int t = type, o = ch * 24; const double xi = pre(x, ch);
+    if (t >= 60) { const int m = steepPoles(t) / 2, k = t < 65 ? 0 : 2; double y = xi; for (int i = 0; i < m; i++) y = u(ch, i, y, k); return y; }
     switch (t) {
       case 1: s[o + 20] += a * (xi - s[o + 20]); return s[o + 20];
       case 5: s[o + 20] += a * (xi - s[o + 20]); return xi - s[o + 20];
