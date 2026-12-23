@@ -25,7 +25,7 @@ const dec=new TextDecoder(),enc=new TextEncoder(),rdS=(p,n)=>dec.decode(new Uint
 const send=m=>{if(node&&ready)node.port.postMessage(m)};
 const allPatch=()=>({t:'patch',p:new Float32Array(mem.buffer,U.u_patch(),U.nt()).slice(),s:new Float32Array(mem.buffer,U.u_st(),U.nst()).slice()});
 const putIn=s=>{const b=enc.encode(s).slice(0,19000),p=U.u_in(),m=new Uint8Array(mem.buffer);m.set(b,p);m[p+b.length]=0};
-const urls=['https://ko-fi.com/studio87','https://github.com/SpeakingColors/Meowpoly'];
+const urls=['https://ko-fi.com/studio87','https://github.com/SpeakingColors/Meowpoly','studio87://open?product=Meowpoly'];
 const imp={param:(i,v)=>send({t:'set',i,v}),gest(){},step:(l,a,s,v)=>send({t:'step',l,a,s,v}),patch:()=>{send(allPatch());syncWaves()},note:(n,v)=>note(n,v),wheel:(k,v)=>send({t:'wheel',k,v}),pad:(k,x,y)=>send({t:'pad',k,x,y}),panic:()=>send({t:'panic'}),url:k=>{const a=document.createElement('a');a.href=urls[k];a.target='_blank';a.rel='noopener';document.body.append(a);a.click();a.remove()},
  copy:(p,n)=>{const s=rdS(p,n);const fb=()=>{const t=document.createElement('textarea');t.value=s;document.body.append(t);t.select();try{document.execCommand('copy')}catch(e){}t.remove();cv.focus()};if(navigator.clipboard)navigator.clipboard.writeText(s).catch(fb);else fb()},
  paste:()=>{pasteDlg()},saveUser:(i,p,n)=>{store.u=store.u||{};if(n)store.u[i]=rdS(p,n);else delete store.u[i];keep()},saveFx:(i,p,n)=>{store.f=store.f||{};if(n)store.f[i]=rdS(p,n);else delete store.f[i];keep()},prefs:()=>{store.theme=U.u_theme();store.tips=U.u_tips();keep()},resetSize:()=>{size=0;fit()},waves:()=>syncWaves(),waveAdd:()=>addWaves()};

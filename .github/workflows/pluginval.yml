@@ -20,6 +20,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Engine tests
         run: |
+          g++ -std=c++17 -Wall tests/test_updater_link.cpp -o updlink && ./updlink
           for t in trim quality reach; do g++ -std=c++17 -O3 -ffast-math -fno-finite-math-only -w tests/$t.cpp -o $t && ./$t > $t.log || { tail -5 $t.log; exit 1; }; done
       - name: Build the VST3
         run: |
