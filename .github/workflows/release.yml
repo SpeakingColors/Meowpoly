@@ -46,7 +46,8 @@ jobs:
           path: "manual"
       - name: Voice tests on this machine
         run: |
-          for t in voices crew; do clang++ -std=c++17 -O2 -ffast-math -fno-finite-math-only -w tests/$t.cpp -o t_$t.exe && ./t_$t.exe $([ $t = voices ] && echo 4 || echo 20000 30) || { echo "::error::$t test failed"; exit 1; }; done
+          vs=$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products '*' -property installationPath | tr -d '\r'); CXX="$(cygpath -u "$vs")/VC/Tools/Llvm/x64/bin/clang++.exe"; "$CXX" --version | head -1   # the compiler the plugin is built with, not the older one in the path
+          for t in voices crew; do "$CXX" -std=c++17 -O2 -ffast-math -fno-finite-math-only -w tests/$t.cpp -o t_$t.exe && ./t_$t.exe $([ $t = voices ] && echo 4 || echo 20000 30) || { echo "::error::$t test failed"; exit 1; }; done
       - name: Build
         run: |
           ver="${TAGIN:-$GITHUB_REF_NAME}"; ver="${ver#v}"; if echo "$ver" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then sed -i.bak -E "s/^(project\([A-Za-z0-9_]+ VERSION )[0-9.]+/\1$ver/" CMakeLists.txt; rm -f CMakeLists.txt.bak; fi
