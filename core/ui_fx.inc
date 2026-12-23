@@ -78,7 +78,7 @@
     // ----- FM page -----
     void fmp()
     {
-        const Theme& q = th_(); const float x = 44, y = 106; panel (x, y, 560, 440, "FM MATRIX"); text ("rows push columns", x + 380, y + 3, 170, 18, 12.5f, q.dim, 2); for (int b = 0; b < 4; ++b) { Str<10> s ("to OSC "); s.i (b + 1); text (s.s, x + 100 + 112 * (float) b, y + 26, 108, 18, 14, SCOL[b], 1, false, true); }
+        const Theme& q = th_(); const float x = 44, y = 106; panel (x, y, 560, 440, "FM MATRIX"); text ("same oscillators as SOUND, change them in either place", x + 100, y + 3, 330, 18, 12.5f, lc(), 0); text ("rows push columns", x + 420, y + 3, 130, 18, 12.5f, q.dim, 2); for (int b = 0; b < 4; ++b) { Str<10> s ("to OSC "); s.i (b + 1); text (s.s, x + 100 + 112 * (float) b, y + 26, 108, 18, 14, SCOL[b], 1, false, true); }
         for (int a = 0; a < 4; ++a) { const float ry = y + 48 + 97 * (float) a; Str<8> s ("OSC "); s.i (a + 1); led (L (P_OSC + a * ON_), x + 12, ry + 34, s.s, SCOL[a], 70); for (int b = 0; b < 4; ++b) { const int p = P_FMX + a * 4 + b; const float cx = x + 100 + 112 * (float) b; fill (cx, ry, 108, 92, 6, a == b ? q.pan2 : q.disp); if (lv (p) > .001f) strk (cx + .5f, ry + .5f, 107, 91, 6, SCOL[a], 1.5f); knob (L (p), cx + 4, ry + 6, a == b ? "Feedback" : "", SCOL[a], 56, 100); } }
         panel (x, y + 446, 560, 170, "READY ROUTINGS"); for (int i = 0; i < 12; ++i) btn (B_ALG + i, x + 10 + 136 * (float) (i & 3), y + 476 + 44 * (float) (i >> 2), 130, 36, algo (i, false), false, 0xffFFA600, "Sets up the four oscillators for this FM sound. Filters, envelopes and effects stay.", 14);
         for (int o = 0; o < 4; ++o)
