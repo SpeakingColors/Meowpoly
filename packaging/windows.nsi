@@ -2,7 +2,7 @@ Unicode true
 !include "MUI2.nsh"
 Name "MeowPoly"
 !ifndef VERSION
-!define VERSION "0.2.0"
+!define VERSION "0.3.0"
 !endif
 OutFile "MeowPoly-${VERSION}-Windows-Setup.exe"
 InstallDir "$PROGRAMFILES64\Studio 87\MeowPoly"

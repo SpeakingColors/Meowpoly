@@ -9,7 +9,7 @@ enum Curve : u8 { LIN, CHOICE, SQR, CUBE, INT };
 enum Unit : u8 { U_NONE, U_PCT, U_BIP, U_NOTEHZ, U_TIME, U_RATE, U_ST, U_CT, U_DB, U_CH, U_DEG, U_KEY, U_INT, U_PAN, U_AB, U_CTR, U_RACK, U_RATIO, U_NUM };
 struct PDef { Str<14> id; Str<30> name; const char* tip = ""; const char* ch = nullptr; float lo = 0, hi = 1, def = 0; u8 curve = LIN, unit = U_PCT, grp = 0; bool mod = false; };
 
-enum { NL = 4, NOSC = 4, NENV = 4, NLFO = 5, NSLOT = 12, NPROC = 4, NLANE = 6, NSTEP = 32, EQN = 8, NRK = 8, NINS = 2, RPN = 38, RN = RPN + 2 };
+enum { NL = 4, NOSC = 4, NENV = 4, NLFO = 5, NSLOT = 48, NPROC = 4, NLANE = 6, NSTEP = 32, EQN = 8, NRK = 8, NINS = 2, RPN = 38, RN = RPN + 2 };
 enum RackF { R_TYPE, R_ON, R_P };
 enum EqF { Q_ON, Q_TY, Q_F, Q_G, Q_Q, Q_DY, Q_TH, Q_DG, Q_SA, Q_AM, QN_ };
 enum OscF { O_ON, O_TYPE, O_WAVE, O_SUB, O_OCT, O_SEMI, O_FINE, O_SHAPE, O_TONE, O_PHASE, O_HSYN, O_FMS, O_FMA, O_LVL, O_PAN, O_AB, O_RAT, O_FEG, O_FDC, ON_ };

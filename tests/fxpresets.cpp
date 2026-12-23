@@ -1,0 +1,31 @@
+// Every effect preset: known controls, values in range, finds itself again by its settings, sounds healthy. Also save, rename, delete.
+#define PURR_IMPL
+#include "../core/ui.h"
+#include <cstdio>
+#include <vector>
+#include <string>
+#include <map>
+#include <chrono>
+using namespace purr; static Engine E; static Ui U;
+struct H : Host { int fx = 0; void param (int i, float v) override { E.set (i, v); } void gesture (int, bool) override {} void step (int, int, int, float) override {} void patch() override { E.load (U.P); E.service(); } void note (int, float) override {} void wheel (int, float) override {} void pad (int, float, float) override {} void panic() override {} void url (int) override {} void copy (const char*) override {} void paste() override {} void saveUser (int) override {} void saveFx (int) override { ++fx; } void prefs() override {} void resetSize() override {} void waves() override {} void waveAdd (int) override {} bool folders() override { return false; } } host;
+int main()
+{
+    int bad = 0; static u32 cb[400000]; static char tb[200000]; U.host = &host; U.cmd = cb; U.ccap = 399000; U.txt = tb; U.tcap = 199000; E.init (48000); U.init(); std::map<std::string, int> per, names; double t = 0;
+    auto err = [&] (int i, const char* m, const char* x) { ++bad; printf ("%s: %s %s\n", FXF[i].t, m, x); };
+    for (int i = 0; i < NFXF; ++i)
+    {
+        Str<40> n; Str<16> kd; fxHead (i, n, kd); ++per[kd.s]; if (names[std::string (kd.s) + n.s]++) err (i, "name twice", ""); if (n.n > 27) err (i, "name too long", n.s); const int k = FXF[i].k; Str<700> full; fxFull (i, full); if (full.n > 690) err (i, "too long", "");
+        const char* p = full.s; int bars = 0; while (bars < 2) bars += *p++ == '|'; std::string w; const bool lay = k <= FK_DELAY || k == FK_LAYER; int mt = 0;
+        for (p += 2;; ++p) { if (*p && *p != ' ' && *p != ';') { w += *p; continue; } if (! w.empty()) { auto e = w.find ('='); std::string a = w.substr (0, e), v = w.substr (e + 1); if (a[0] == '@') { mt = 0; for (int m = 1; m <= mods().n; ++m) if (v == modSpec (m).type) mt = m; if (! mt) err (i, "no module", v.c_str()); } else if (mt) { bool ok = false; for (int j = 0; j < modSpec (mt).np; ++j) if (a == modSpec (mt).ps[j].key) { const float x = std::stof (v); ok = x >= modSpec (mt).ps[j].mn && x <= modSpec (mt).ps[j].mx; } if (! ok) err (i, "bad control", w.c_str()); } else { const int d = lay ? findL (a.c_str()) : findG (a.c_str()); if (d < 0) err (i, "bad id", w.c_str()); else { const PDef& q = tab().d[lay ? d : NP + d]; const float x = std::stof (v); if (x < q.lo || x > q.hi) err (i, "out of range", w.c_str()); } } } w.clear(); if (*p == ' ') mt = 0; if (! *p) break; }
+        U.loadIdx (1); U.rsel = 0; const int inst = k == FK_LAYER || k <= FK_DELAY ? U.cur : 0; if (k == FK_MOD) { int m = 0; for (int j = 1; j <= mods().n; ++j) if (seq (modSpec (j).type, kd.s + 3)) m = j; U.tap (GB + G_RK, (float) m); } U.fxLoad (k, inst, i); auto a0 = std::chrono::steady_clock::now(); const int got = U.fxMatch (k, inst); t = std::max (t, std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - a0).count()); if (got != i) { Str<40> g; Str<16> c; if (got >= 0) fxHead (got, g, c); err (i, "same settings as", g.s); }
+        E.service(); static float l[48000], r[48000]; for (int x : { 57, 60, 64 }) E.noteOn (x, .8f); float pk = 0, late = 0; for (int s = 0; s < 47; ++s) { E.render (l, r, 1024); E.service(); for (int j = 0; j < 1024; ++j) { const float a = fab (l[j]) + fab (r[j]); if (! (a < 4)) { err (i, "broken sound", ""); s = 99; break; } pk = mx (pk, mx (fab (l[j]), fab (r[j]))); if (s > 20) late = mx (late, a); } } if (pk > 1.001f || late < .005f) { Str<28> q; q.f (pk, 3).a (" late ").f (late, 4); err (i, "level", q.s); } for (int x : { 57, 60, 64 }) E.noteOff (x); E.panic(); E.render (l, r, 9600);
+    }
+    for (int k = 0; k < FK_MOD; ++k) if (per[FXKN[k]] < 5) { ++bad; printf ("few presets for %s\n", FXKN[k]); } for (int m = 1; m <= mods().n; ++m) if (per[std::string ("fx:") + modSpec (m).type] < 4) { ++bad; printf ("few presets for %s\n", modSpec (m).name); }
+    // a person's own presets: save, change, save over, rename, delete, and a note keeps sounding
+    U.loadIdx (1); E.noteOn (57, .9f); static float l[4800], r[4800]; E.render (l, r, 4800); U.fxLoad (FK_MASTER, 0, 0); for (int i = 0; i < NFXF; ++i) if (FXF[i].k == FK_MASTER) U.fxLoad (FK_MASTER, 0, i); int held = 0; for (auto& v : E.V) held += v.on && v.gate; if (! held) { ++bad; printf ("loading a chain stopped the note\n"); }
+    U.fxAsk (FK_MASTER, 0); U.fname.clr().a ("My chain"); U.fxKeep(); Str<16> kd ("master"); int u = U.fxFind ("My chain", kd); const u32 h = U.fxHash (FK_MASTER, 0); if (u < 0 || host.fx != 1) { ++bad; printf ("not saved\n"); } U.fxLoad (FK_MASTER, 0, 1); for (int i = 0; i < NFXF; ++i) if (FXF[i].k == FK_MASTER) { U.fxLoad (FK_MASTER, 0, i); break; } U.fxLoad (FK_MASTER, 0, NFXF + u); (void) h; if (U.fxMatch (FK_MASTER, 0) != NFXF - 0 + u && U.fxMatch (FK_MASTER, 0) < 0) { ++bad; printf ("not recalled\n"); }
+    U.setv (GB + G_REVS, .123f); U.page = 4; U.sub = 1; U.draw (1); U.draw (1.1); if (! U.fi[20].mod) { ++bad; printf ("change not marked\n"); } U.fpK = FK_MASTER; U.fpI = 0; U.fxPick (9001); U.loadIdx (2); U.fxLoad (FK_MASTER, 0, NFXF + u); if (fab (U.P.p[GB + G_REVS] - .123f) > 1e-4f) { ++bad; printf ("save over failed\n"); } U.fxPick (9002); U.fname.clr().a ("Better name"); U.fxKeep(); if (U.fxFind ("Better name", kd) != u || U.fxFind ("My chain", kd) >= 0) { ++bad; printf ("rename failed\n"); } U.fpK = FK_MASTER; U.fxPick (9003); if (U.fon[u]) { ++bad; printf ("delete failed\n"); }
+    // full matrix survives a save
+    { static Patch a, b; a = U.P; for (int s = 0; s < NSLOT; ++s) { float* m = a.p + P_MTX + s * 4; m[0] = (float) (1 + s % 30); m[1] = (float) (P_FLT + F_CUT + 1); m[2] = -.5f + (float) s * .02f; m[3] = (float) (s % 5); } static Str<60000> o; write (a, o); parse (o.s, b); int d = 0; for (int i = P_MTX; i < P_PRET; ++i) d += fab (a.p[i] - b.p[i]) > 1e-3f; if (d) { bad += d; printf ("matrix lost %d values\n", d); } }
+    printf ("%d effect presets, slowest lookup %.1f ms, %d parameters, problems: %d\n", (int) NFXF, t, (int) NT, bad); return bad > 0;
+}

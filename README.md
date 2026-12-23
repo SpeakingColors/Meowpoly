@@ -9,9 +9,10 @@ Free, open source four layer poly synth by Studio 87. VST3 and standalone for Wi
 **Download:** see [Releases](https://github.com/SpeakingColors/Meowpoly/releases). One zip with installers, manual and install steps.
 
 ## What it does
-- 4 layers. Each has 4 oscillators (analog waves with a 7 saw supersaw, wavetables, shaper, 4 operator FM, your own waves), noise, ring, sync, a full FM matrix with ratios, 2 filters with 75 models, 4 looping envelopes, 5 LFOs, 12 mod slots, 4 processors, 6 motion lanes, 3 effects and 2 free inserts
+- 4 layers. Each has 4 oscillators (analog waves with a 7 saw supersaw, wavetables, shaper, 4 operator FM, your own waves), noise, ring, sync, a full FM matrix with ratios, 2 filters with 75 models, 4 looping envelopes, 5 LFOs, 48 mod slots, 4 processors, 6 motion lanes, 3 effects and 2 free inserts
 - Your own waves: up to 15,000 WAV files in the library, single cycles or wavetables
 - Master section: 8 band EQ with dynamics and saturation per band, spectrum and scope, a 4 band saturator, and a rack with 8 slots and 60 effects (opto, OTT, multiband compressor and limiter, multiband widener, tubes, tape, Lexicat and shimmer reverbs, delays, chorus and more)
+- 400+ effect presets: for every single effect, and for whole layer and master chains. Save, rename and delete your own
 - Layer Rotate: every key plays the next layer
 - Physics pad: throw a ball, it moves the sound
 - Arp, 8 macros, 28 shared reverbs, limiter, undo, random sounds
