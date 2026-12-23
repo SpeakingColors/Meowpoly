@@ -17,9 +17,10 @@ modules:
       build-args: [--share=network]     # JUCE is fetched at build time by CMake (not at install or run time)
     build-commands:
       - cmake -S . -B _b -G Ninja -DCMAKE_BUILD_TYPE=Release
-      - cmake --build _b --parallel 2 --target MeowPoly_VST3
-      - mkdir -p /app/extensions/Plugins/MeowPoly/vst3
+      - cmake --build _b --parallel 2 --target MeowPoly_VST3 MeowPoly_CLAP
+      - mkdir -p /app/extensions/Plugins/MeowPoly/vst3 /app/extensions/Plugins/MeowPoly/clap
       - cp -r "$(find _b -type d -name '*.vst3' | head -1)" /app/extensions/Plugins/MeowPoly/vst3/
+      - cp "$(find _b -name '*.clap' -type f | head -1)" /app/extensions/Plugins/MeowPoly/clap/
     sources:
       - type: dir
         path: .

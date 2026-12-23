@@ -56,6 +56,7 @@ jobs:
           mkdir -p stage/vst3
           v=$(find build -type d -name "*.vst3" -path "*Release*" | head -1); echo "VST3: $v"
           cp -r "$v"/. "stage/vst3/"
+          cl=$(find build -name "*.clap" -path "*Release*" | head -1); echo "CLAP: $cl"; cp "$cl" "stage/$PRODUCT.clap"
           exe=$(find build -name "*.exe" -path "*Standalone*" | head -1); echo "EXE: $exe"
           cp "$exe" "stage/$PRODUCT.exe"
           cp manual/*.pdf "stage/$NAME-manual.pdf"
@@ -63,7 +64,7 @@ jobs:
         run: |
           ver="${TAGIN:-$GITHUB_REF_NAME}"; ver="${ver#v}"; echo "$ver" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || ver=0.0.1
           mk="/c/Program Files (x86)/NSIS/makensis.exe"; [ -f "$mk" ] || choco install nsis -y --no-progress
-          mkdir -p nsis Output; cp "stage/$PRODUCT.exe" "stage/$NAME-manual.pdf" packaging/icon.ico packaging/windows.nsi nsis/; cp LICENSE nsis/LICENSE.txt
+          mkdir -p nsis Output; cp "stage/$PRODUCT.clap" "stage/$PRODUCT.exe" "stage/$NAME-manual.pdf" packaging/icon.ico packaging/windows.nsi nsis/; cp LICENSE nsis/LICENSE.txt
           cp "$(find stage/vst3 -type f -path '*x86_64-win*' -name '*.vst3' | head -1)" "nsis/$PRODUCT.vst3"
           (cd nsis && "$mk" "-DVERSION=$ver" windows.nsi); mv nsis/*-Setup.exe Output/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -90,16 +91,18 @@ jobs:
         run: |
           ver="${TAGIN:-$GITHUB_REF_NAME}"; ver="${ver#v}"; echo "$ver" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || ver=0.0.1
           id="io.github.speakingcolors.$(echo "$NAME" | tr 'A-Z' 'a-z')"
-          v=$(find build -type d -name "*.vst3" -path "*Release*" | head -1); a=$(find build -type d -name "*.app" | head -1)
-          echo "VST3: $v  APP: $a"
-          mkdir -p root/vst3 root/app root/doc
+          v=$(find build -type d -name "*.vst3" -path "*Release*" | head -1); a=$(find build -type d -name "*.app" | head -1); cl=$(find build -name "*.clap" -path "*Release*" | head -1); au=$(find build -type d -name "*.component" -path "*Release*" | head -1)
+          echo "VST3: $v  APP: $a  CLAP: $cl  AU: $au"
+          mkdir -p root/vst3 root/app root/doc root/clap root/au; cp -R "$cl" root/clap/; cp -R "$au" root/au/; for x in root/clap/* root/au/*; do codesign --force --deep -s - "$x"; done
           osacompile -o "root/app/Uninstall $PRODUCT.app" packaging/macos-uninstall.applescript
           cp -R "$v" root/vst3/; cp -R "$a" root/app/; cp manual/*.pdf "root/doc/$NAME-manual.pdf"
           codesign --force --deep -s - "root/vst3/$(basename "$v")"; codesign --force --deep -s - "root/app/$(basename "$a")"
           pkgbuild --root root/vst3 --identifier "$id.vst3" --version "$ver" --install-location "/Library/Audio/Plug-Ins/VST3" vst3.pkg
           pkgbuild --root root/app --identifier "$id.app" --version "$ver" --install-location "/Applications" app.pkg
           pkgbuild --root root/doc --identifier "$id.doc" --version "$ver" --install-location "/Library/Application Support/Studio 87/$PRODUCT" doc.pkg
-          productbuild --package vst3.pkg --package app.pkg --package doc.pkg "$NAME-macOS.pkg"
+          pkgbuild --root root/clap --identifier "$id.clap" --version "$ver" --install-location "/Library/Audio/Plug-Ins/CLAP" clap.pkg
+          pkgbuild --root root/au --identifier "$id.au" --version "$ver" --install-location "/Library/Audio/Plug-Ins/Components" au.pkg
+          productbuild --package vst3.pkg --package clap.pkg --package au.pkg --package app.pkg --package doc.pkg "$NAME-macOS.pkg"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: macos
@@ -116,7 +119,8 @@ jobs:
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
           cmake --build build --parallel 4
           v=$(find build -type d -name "*.vst3" -path "*Release*" | head -1); echo "VST3: $v"
-          mkdir -p out && tar -C "$(dirname "$v")" -czf "out/$NAME-linux-vst3.tar.gz" "$(basename "$v")"
+          mkdir -p out one; cp -r "$v" one/; cp "$(find build -name "*.clap" -path "*Release*" | head -1)" one/; cp "$(find build -type f -path "*Standalone/$PRODUCT" | head -1)" "one/$PRODUCT"; ls -la one
+          tar -C one -czf "out/$NAME-linux.tar.gz" .
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: linux-native
@@ -142,7 +146,7 @@ jobs:
           sed -e "s/@RUNTIME@/${{ matrix.runtime }}/g" -e "s/@BASEV@/$basev/g" packaging/flatpak-ext.yml > ext.yml
           flatpak-builder --user --force-clean --install-deps-from=flathub --repo=repo build-dir ext.yml
           echo "--- files in the extension:"; find build-dir/files -name "*.vst3" -maxdepth 6 | head
-          n=$(find build-dir/files -name "*.vst3" | wc -l); [ "$n" -gt 0 ] || { echo "no .vst3 in the extension"; find build-dir/files | head -40; exit 1; }
+          find build-dir/files -name "*.clap" | grep -q . || { echo "no .clap in the extension"; exit 1; }; n=$(find build-dir/files -name "*.vst3" | wc -l); [ "$n" -gt 0 ] || { echo "no .vst3 in the extension"; find build-dir/files | head -40; exit 1; }
           mkdir -p out
           flatpak build-bundle --runtime repo "out/$NAME-flatpak-${{ matrix.runtime }}.flatpak" "org.freedesktop.LinuxAudio.Plugins.MeowPoly" "${{ matrix.runtime }}"
           ) 2>&1 | tee flatpak.log

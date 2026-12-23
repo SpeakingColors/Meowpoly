@@ -10,7 +10,7 @@ RequestExecutionLevel admin
 SetCompressor /SOLID lzma
 !define MUI_ICON "icon.ico"
 !define MUI_UNICON "icon.ico"
-!define MUI_DIRECTORYPAGE_TEXT_TOP "The standalone program goes in this folder. The VST3 plugin goes to Common Files\VST3, where every DAW looks."
+!define MUI_DIRECTORYPAGE_TEXT_TOP "The standalone program goes in this folder. The VST3 and CLAP plugins go to Common Files\VST3 and Common Files\CLAP, where DAWs look."
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_UNPAGE_CONFIRM
@@ -31,6 +31,8 @@ Section
   RMDir /r "$COMMONFILES64\VST3\MeowPoly.vst3"
   SetOutPath "$COMMONFILES64\VST3\MeowPoly.vst3\Contents\x86_64-win"
   File "MeowPoly.vst3"
+  SetOutPath "$COMMONFILES64\CLAP"
+  File "MeowPoly.clap"
   SetOutPath "$INSTDIR"
   SetShellVarContext all
   RMDir /r "$SMPROGRAMS\Studio 87\Purrlyphony"
@@ -49,6 +51,8 @@ Section "Uninstall"
   SetRegView 64
   SetShellVarContext all
   RMDir /r "$COMMONFILES64\VST3\MeowPoly.vst3"
+  Delete "$COMMONFILES64\CLAP\MeowPoly.clap"
+  RMDir "$COMMONFILES64\CLAP"
   Delete "$INSTDIR\MeowPoly.exe"
   Delete "$INSTDIR\icon.ico"
   Delete "$INSTDIR\LICENSE.txt"

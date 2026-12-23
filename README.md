@@ -1,6 +1,6 @@
 # MeowPoly
 
-Free, open source four layer poly synth by Studio 87. VST3 and standalone for Windows, macOS and Linux.
+Free, open source four layer poly synth by Studio 87. VST3, CLAP and standalone for Windows, macOS and Linux, plus an Audio Unit on macOS.
 
 ![MeowPoly](docs/screenshot.png)
 
@@ -14,7 +14,7 @@ Free, open source four layer poly synth by Studio 87. VST3 and standalone for Wi
 - Master section: 8 band EQ with dynamics and saturation per band, spectrum and scope, a 4 band saturator, and a rack with 8 slots and 60 effects (opto, OTT, multiband compressor and limiter, multiband widener, tubes, tape, Lexicat and shimmer reverbs, delays, chorus and more)
 - 400+ effect presets: for every single effect, and for whole layer and master chains. Save, rename and delete your own
 - MPE: bend, press and slide each note on its own, with automatic detection
-- Every knob, switch and list can be automated by the DAW
+- Every knob, switch, list and motion step can be automated by the DAW, and so can the sound itself (also by MIDI program change)
 - Layer Rotate: every key plays the next layer
 - Physics pad: throw a ball, it moves the sound
 - Arp, 8 macros, 28 shared reverbs, limiter, undo, random sounds
@@ -31,6 +31,6 @@ Free, open source four layer poly synth by Studio 87. VST3 and standalone for Wi
 Test build. Checked by machine (aliasing, levels, save and reload, every effect), not yet by ear or in every DAW.
 
 ## Licence
-Code: AGPL-3.0-or-later. Fonts: OFL. The cat head logo is Studio 87 artwork and is not part of the code licence, see [LOGO.txt](LOGO.txt). An original instrument, not affiliated with any synth maker.
+Code: AGPL-3.0-or-later. Fonts: OFL. CLAP support: [clap-juce-extensions](https://github.com/free-audio/clap-juce-extensions), MIT. The cat head logo is Studio 87 artwork and is not part of the code licence, see [LOGO.txt](LOGO.txt). An original instrument, not affiliated with any synth maker.
 
 Support: [ko-fi.com/studio87](https://ko-fi.com/studio87)

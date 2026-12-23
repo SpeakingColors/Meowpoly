@@ -1,8 +1,12 @@
-MeowPoly, test build 0.3.0. Four layer poly synth, VST3 and standalone, 148 sounds, 75 filter models, FM matrix, your own waves, 8 band dynamic EQ and a rack with 60 effects.
+MeowPoly, test build 0.3.0. Four layer poly synth, VST3, CLAP and standalone, 148 sounds, 75 filter models, FM matrix, your own waves, 8 band dynamic EQ and a rack with 60 effects.
 
 New in 0.3.0
 - Presets for every effect, more than 400, plus whole layer chains and whole master chains. Save, save over, rename and delete your own
 - MOD page: 48 slots per layer instead of 12, with scrolling
+- CLAP plugin next to the VST3, same window. The Linux package now has the standalone app too
+- Sounds and motion steps can be automated. MIDI program changes work: bank 0 and 1 are factory sounds, bank 2 and 3 your own
+- Fixed: Voice Mode and the FM feedback of oscillator 1 had the same internal number, so a DAW could automate only one of them. Automation of these two from 0.2.0 has to be drawn again
+- Fixed: matrix slots keep their place after a project is reloaded
 - MPE: per note bend, press and slide. Auto notices the controller; bend range, press and slide amounts are in SETTINGS. In Ableton Live turn on Enable MPE Mode in the menu of the plugin title bar
 - 29 new sounds, among them five with all 16 oscillators, two keyboard splits and three for the physics pad
 - Automation lists show the real names of effect knobs
