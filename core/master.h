@@ -102,7 +102,7 @@ inline bool eqDynOk (const float* x) { const int t = rnd (x[Q_TY]); return x[Q_D
 
 struct MasterEq
 {
-    struct Band { double z[2][2][2] {}, dz[2][2] {}, sz[2][2] {}, xp[2] {}, dc[2] {}, pi[2] {}, po[2] {}, mg[2] { 1, 1 }, env = 0, kd = 0; fxd::BQ sec[2], det, bps; int n = 0; float last[5] { -1, -1, -1, -1, -999 }; double fade = 0; } b[EQN]; double sr = 48000;
+    struct Band { double z[2][2][2] {}, dz[2][2] {}, sz[2][2] {}, xp[2] {}, dc[2] {}, pi[2] {}, po[2] {}, mg[2] { 1, 1 }, env = 0, kd = 0; fxd::BQ sec[2], det, bps, cur[3], stp[3]; int n = 0, cn = -1; float last[5] { -1, -1, -1, -1, -999 }; double fade = 0; } b[EQN]; double sr = 48000;
     void init (double s) { sr = s; for (auto& q : b) q = Band(); }
     void run (float* L, float* R, int n, const float* G, float* dyn)
     {
@@ -113,22 +113,26 @@ struct MasterEq
             if ((! on || ! need) && q.fade <= 0) { dyn[k] = 0; q.kd = 0; if (q.last[0] >= 0) { const float ls = -1; q = Band(); q.last[0] = ls; } continue; }
             if (q.last[0] != x[Q_TY] || q.last[1] != x[Q_F] || q.last[2] != x[Q_Q] || q.last[3] != (float) g) { q.last[0] = x[Q_TY]; q.last[1] = x[Q_F]; q.last[2] = x[Q_Q]; q.last[3] = (float) g; q.n = eqBand (x, sr, g, q.sec); const double f = std::min ((double) nhz (x[Q_F]), .45 * sr); q.det = rbj (RT::bp, f, std::max (.7f, x[Q_Q]), 0, sr); q.bps = rbj (RT::bp, f, ty == 1 || ty == 2 ? .5 : std::min (8.f, std::max (.5f, x[Q_Q])), 0, sr); }
             const double d = 1 + 8 * x[Q_AM], am = x[Q_AM], tg = on && need ? 1 : 0;
+            // the filters glide to their new shape sample by sample, so a moving band does not tick
+            const fxd::BQ to[3] = { q.sec[0], q.sec[1], q.bps }; bool mv = false; if (q.cn != q.n || q.fade <= 0) { for (int j = 0; j < 3; ++j) q.cur[j] = to[j]; q.cn = q.n; } else for (int j = 0; j < 3; ++j) { auto& a = q.cur[j]; const auto& b_ = to[j]; auto& s = q.stp[j]; s = { (b_.b0 - a.b0) / n, (b_.b1 - a.b1) / n, (b_.b2 - a.b2) / n, (b_.a1 - a.a1) / n, (b_.a2 - a.a2) / n }; mv |= s.b0 != 0 || s.a1 != 0 || s.a2 != 0; }
             for (int i = 0; i < n; ++i)
             {
+                if (mv) for (int j = 0; j < 3; ++j) { auto& a = q.cur[j]; const auto& s = q.stp[j]; a.b0 += s.b0; a.b1 += s.b1; a.b2 += s.b2; a.a1 += s.a1; a.a2 += s.a2; }
                 double v[2] = { L[i], R[i] }; const double in[2] = { v[0], v[1] }; q.fade += q.fade < tg ? fs : q.fade > tg ? -fs : 0; q.fade = q.fade < 0 ? 0 : q.fade > 1 ? 1 : q.fade;
                 if (dy) { const double e = std::max (std::fabs (bqz (q.det, v[0], q.dz[0])), std::fabs (bqz (q.det, v[1], q.dz[1]))); q.env += (e - q.env) * (e > q.env ? aA : aR); }
                 for (int c = 0; c < 2; ++c)
                 {
-                    for (int s = 0; s < q.n; ++s) v[c] = bqz (q.sec[s], v[c], q.z[s][c]);
+                    for (int s = 0; s < q.n; ++s) v[c] = bqz (q.cur[s], v[c], q.z[s][c]);
                     if (sat)
                     {
-                        const double bp = bqz (q.bps, v[c], q.sz[c]), u = bp * d, xp = q.xp[c], dx = u - xp; q.xp[c] = u; const double y = std::fabs (dx) > 1e-5 ? (satA (st, u) - satA (st, xp)) / dx : satF (st, .5 * (u + xp)), ys = y / d;
+                        const double bp = bqz (q.cur[2], v[c], q.sz[c]), u = bp * d, xp = q.xp[c], dx = u - xp; q.xp[c] = u; const double y = std::fabs (dx) > 1e-5 ? (satA (st, u) - satA (st, xp)) / dx : satF (st, .5 * (u + xp)), ys = y / d;
                         q.pi[c] += pk * (bp * bp - q.pi[c]); q.po[c] += pk * (ys * ys - q.po[c]); const double gt = q.po[c] > 1e-12 ? std::min (4.0, std::max (.5, std::sqrt (q.pi[c] / q.po[c]))) : 1; q.mg[c] += gk * (gt - q.mg[c]); double e = am * (q.mg[c] * ys - bp); q.dc[c] += dcK * (e - q.dc[c]); v[c] += e - q.dc[c];
                     }
                     v[c] = in[c] + (v[c] - in[c]) * q.fade;
                 }
                 L[i] = (float) v[0]; R[i] = (float) v[1];
             }
+            if (mv) for (int j = 0; j < 3; ++j) q.cur[j] = to[j];
             q.kd = dy ? sstep ((20 * std::log10 (q.env + 1e-9) - x[Q_TH]) / 6 + .5) : 0; dyn[k] = (float) q.kd;
             if (! (q.z[0][0][0] > -1e6 && q.z[0][0][0] < 1e6)) { q = Band(); }
         }
@@ -136,16 +140,19 @@ struct MasterEq
 };
 struct BandSat
 {
-    fxd::LRP lo[3], hi[3], al[3], ah[3]; double sr = 48000, xp[4][2] {}, pi[4][2] {}, po[4][2] {}, mg[4][2] {}, dc[4][2] {}, fade = 0; float lx[3] { -1, -1, -1 }; float lev[4] {};
+    fxd::LRP lo[3], hi[3], al[3], ah[3]; double sr = 48000, xp[4][2] {}, pi[4][2] {}, po[4][2] {}, mg[4][2] {}, dc[4][2] {}, fade = 0; double was[9] {}; float lx[3] { -1, -1, -1 }; float lev[4] {};
     void init (double s) { sr = s; *this = BandSat(); sr = s; for (auto& a : mg) a[0] = a[1] = 1; }
     static void keep (fxd::LRP& p, const fxd::LRP& q) { auto k = [] (fxd::LR& a, const fxd::LR& b) { a.b0 = b.b0; a.b1 = b.b1; a.b2 = b.b2; a.a1 = b.a1; a.a2 = b.a2; }; k (p.f1, q.f1); k (p.f2, q.f2); }
     void run (float* L, float* R, int n, const float* G)
     {
         using namespace fxd; const bool on = G[G_BSON] > .5f; if (! on && fade <= 0) return; float x[3] = { G[G_BSX], G[G_BSX + 1], G[G_BSX + 2] }; x[1] = mx (x[1], x[0] + 4); x[2] = mx (x[2], x[1] + 4);
         for (int i = 0; i < 3; ++i) if (x[i] != lx[i]) { lx[i] = x[i]; const double f = std::min ((double) nhz (x[i]), .45 * sr); keep (lo[i], mkP (f, sr, false)); keep (hi[i], mkP (f, sr, true)); if (i) { keep (al[i - 1], mkP (f, sr, false)); keep (ah[i - 1], mkP (f, sr, true)); } if (i == 2) { keep (al[2], mkP (f, sr, false)); keep (ah[2], mkP (f, sr, true)); } }
-        const double pk = 1 - std::exp (-1 / (.25 * sr)), gk = 1 - std::exp (-1 / (.1 * sr)), dcK = 1 - std::exp (-6.2831853 * 10 / sr), fs = 1 / (.01 * sr), mix = G[G_BSM]; double d[4], lv[4]; int ty[4]; for (int b = 0; b < 4; ++b) { const double a = G[G_BSD + b]; d[b] = 1 + a * a * 24; lv[b] = db2g (G[G_BSL + b]); ty[b] = rnd (G[G_BST + b]); }
+        const double pk = 1 - std::exp (-1 / (.25 * sr)), gk = 1 - std::exp (-1 / (.1 * sr)), dcK = 1 - std::exp (-6.2831853 * 10 / sr), fs = 1 / (.01 * sr); double d[4], lv[4]; int ty[4]; for (int b = 0; b < 4; ++b) { const double a = G[G_BSD + b]; d[b] = 1 + a * a * 24; lv[b] = db2g (G[G_BSL + b]); ty[b] = rnd (G[G_BST + b]); }
+        // knobs glide sample by sample
+        double now[9], add[9]; for (int j = 0; j < 9; ++j) { const double t = j < 4 ? d[j] : j < 8 ? lv[j - 4] : (double) G[G_BSM]; now[j] = fade <= 0 ? t : was[j]; add[j] = (t - now[j]) / n; was[j] = t; }
         for (int i = 0; i < n; ++i)
         {
+            for (int j = 0; j < 9; ++j) now[j] += add[j]; const double mix = now[8]; for (int j = 0; j < 4; ++j) { d[j] = now[j]; lv[j] = now[j + 4]; }
             const double in[2] = { L[i], R[i] }; double out[2]; fade += on ? fs : -fs; fade = fade < 0 ? 0 : fade > 1 ? 1 : fade;
             for (int c = 0; c < 2; ++c)
             {

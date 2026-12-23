@@ -1,4 +1,9 @@
-MeowPoly, test build 0.3.0. Four layer poly synth, VST3, CLAP and standalone, 148 sounds, 75 filter models, FM matrix, your own waves, 8 band dynamic EQ and a rack with 60 effects.
+MeowPoly, test build 0.4.0. Four layer poly synth, VST3, CLAP and standalone, 148 sounds, 75 filter models, FM matrix, your own waves, 8 band dynamic EQ and a rack with 60 effects.
+
+New in 0.4.0
+- MOD page: envelopes, LFOs, macros and all other sources can now move the knobs of inserts and rack effects, the master EQ, the band saturator, the reverb and the master volume. Right click a knob to add a source
+- Fixed: faint ticks when a master EQ band or a band saturator knob moved
+- Automation of the Target of a MOD slot drawn in 0.3.0 has to be drawn again, because the list is longer. Saved projects and sounds are not affected
 
 New in 0.3.0
 - Presets for every effect, more than 400, plus whole layer chains and whole master chains. Save, save over, rename and delete your own
