@@ -1,3 +1,5 @@
 The Studio 87 cat head (in the window, the icon and the web page) is original artwork by Studio 87.
 Copyright Studio 87, all rights reserved. It is not covered by the AGPL licence of the code.
 You may pass on unmodified copies of MeowPoly with it. If you publish a changed version, please replace the logo with your own.
+
+The textured MEOWPOLY name (assets/wordmark.png) is Studio 87 artwork too, under the same terms.
