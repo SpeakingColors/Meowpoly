@@ -1,6 +1,17 @@
-MeowPoly, test build 0.5.0. Four layer poly synth, VST3, CLAP, Audio Unit and standalone, 156 sounds, 75 filter models, FM matrix, your own waves, 8 band dynamic EQ and a rack with 60 effects.
+MeowPoly, test build 0.6.0. Four layer poly synth, VST3, CLAP, Audio Unit and standalone, 156 sounds, 75 filter models, FM matrix, your own waves, 8 band dynamic EQ and a rack with 61 effects.
 
-New in 0.5.0
+New in 0.6.0
+- Every effect has a live picture. Drag the dots, splits and bands right inside it, the knobs sit under it. Grey is the sound before the effect, colour is after. BIG opens a layer effect in the whole window
+- MASTER FILTER on the FX page: low pass, high pass, band pass, notch and formant, with slopes of 6, 12, 18, 24, 36, 48, 60, 72, 84 and 96 dB per octave. The high and low pass bands of the master EQ have the same slopes
+- Opens KORG multi/poly sounds (.mpperf): SOUNDS, OPEN MULTI/POLY FILE, or drop the file on the window. Rebuilt with MeowPoly's own oscillators, filters and effects, with a list of what is different. Close, not identical
+- Search (the magnifying glass): finds sounds and controls. Click a control and MeowPoly goes to it and lights it up
+- The oscillator pictures show what you hear: sync, FM from the other oscillators, the LFO, and all seven saws of a supersaw
+- The LFO dot runs along the wave. An envelope with no attack goes straight up at the left wall
+- The window can be drawn by the graphics card. Automatic, or pick it in SETTINGS
+- Voices (the most notes at once) moved to AMP AND VOICE. Undo and redo are arrows. The supersaw button is a small icon
+- Unison Detune now goes to 200 cents. Automation of it, and of the effect list in a slot, has to be drawn again. Saved projects and sounds are not affected
+
+New in 0.5.0 (was not released on its own)
 - KEY AND CHORD on the PLAY page: 17 scales that keep every note in key, 17 chord types on one key, chords that follow the scale, LEARN for your own chord, inversion and strum
 - MOTION: up to 64 steps per lane, and a Loop knob so a lane can play an opening once and then repeat a part. The moving light now shows the right step for every direction
 - 8 new sounds that use chords and long sequences

@@ -3,7 +3,7 @@
 #include <cstdint>
 namespace whisker {
 enum class PK : uint8_t { Lin, Exp, Int, List };
-constexpr int kNumFxTypes = 62; constexpr int kMaxFxParams = 38;
+constexpr int kNumFxTypes = 63; constexpr int kMaxFxParams = 38;
 enum FxType : int {
   FX_eq = 0,
   FX_comp = 1,
@@ -67,6 +67,7 @@ enum FxType : int {
   FX_charfx = 59,
   FX_deck = 60,
   FX_split = 61,
+  FX_mfilt = 62,   // Master Filter, made for MeowPoly
 };
 struct FxParamSpec { const char* key; const char* label; float mn, mx, def; PK kind; const char* unit; const char* tip; const char* const* items; int nItems; };
 struct FxSpec { const char* type; const char* name; const char* cat; const char* tip; int np; const FxParamSpec* ps; int mixIdx; bool special; };
@@ -968,6 +969,20 @@ inline const FxParamSpec kFxPs_split[] = {
   {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
   {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
 };
+inline const char* const kFxList_mfilt_mode[] = {"Low pass", "High pass", "Band pass", "Notch", "Formant"};
+inline const char* const kFxList_mfilt_slope[] = {"6 dB", "12 dB", "18 dB", "24 dB", "36 dB", "48 dB", "60 dB", "72 dB", "84 dB", "96 dB"};
+inline const FxParamSpec kFxPs_mfilt[] = {
+  {"mode", "Kind", 0.0f, 4.0f, 0.0f, PK::List, "", "Low pass cuts the highs, high pass cuts the lows, band pass keeps the middle, notch takes a hole out, formant makes the sound speak a vowel.", kFxList_mfilt_mode, 5},
+  {"slope", "Slope", 0.0f, 9.0f, 3.0f, PK::List, "", "How steep the cut is, in dB per octave. 6 is gentle, 24 is the classic synth slope, 96 is a wall. On Formant a steeper slope makes the vowel clearer.", kFxList_mfilt_slope, 10},
+  {"cut", "Cutoff", 20.0f, 20000.0f, 8000.0f, PK::Exp, " Hz", "Where the filter works. Drag the dot in the picture sideways.", nullptr, 0},
+  {"res", "Resonance", 0.0f, 1.0f, 0.0f, PK::Lin, "", "Lifts the sound right at the cutoff. Drag the dot up.", nullptr, 0},
+  {"width", "Width", 0.1f, 6.0f, 1.0f, PK::Exp, " oct", "Band pass and notch: how wide the band is, in octaves. The mouse wheel over the dot does this too.", nullptr, 0},
+  {"vowel", "Vowel", 0.0f, 4.0f, 0.0f, PK::Lin, "", "Formant: slides through A, E, I, O and U.", nullptr, 0},
+  {"drive", "Drive", 0.0f, 24.0f, 0.0f, PK::Lin, " dB", "Warm saturation in front of the filter.", nullptr, 0},
+  {"mix", "Mix", 0.0f, 1.0f, 1.0f, PK::Lin, "", "Dry/wet balance of this effect. 100% is fully processed.", nullptr, 0},
+  {"wmid", "Mid amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the centre (mid) of the sound, on top of Mix. 0 keeps the centre dry.", nullptr, 0},
+  {"wside", "Side amount", 0.0f, 1.0f, 1.0f, PK::Lin, "", "How much of the effect reaches the sides of the sound, on top of Mix. 0 keeps the sides dry.", nullptr, 0},
+};
 inline const FxSpec kFx[kNumFxTypes] = {
   {"eq", "EQ", "EQ", "Four band EQ with high-pass and low-pass. Clean and phase-friendly.", 12, kFxPs_eq, -1, false},
   {"comp", "Compressor", "Dynamics", "Smooth feed-forward compressor with soft knee and parallel mix.", 9, kFxPs_comp, 6, false},
@@ -1031,6 +1046,7 @@ inline const FxSpec kFx[kNumFxTypes] = {
   {"charfx", "Character", "Drive", "Character: one knob tone shapers. Pick a type and turn Amount: warm low end, vintage colour, open airy pads, forward leads, bigger bass, a wider image or a speaker cabinet.", 7, kFxPs_charfx, 4, false},
   {"deck", "Retro Deck", "Drive", "Retro Deck: a worn cassette, VHS tape or vinyl record. Slow pitch drift, wow and flutter, dropouts, age (darker, narrower, thinner), plus hiss, hum or crackle. The vaporwave and lo-fi box.", 11, kFxPs_deck, 8, false},
   {"split", "Band Split", "Tools", "Splits the sound into 2 to 4 frequency bands, or into mid and side. Each part gets its own effect chain and level. Parts can hold more splitters.", 11, kFxPs_split, 8, true},
+  {"mfilt", "Master Filter", "Filter", "Low pass, high pass, band pass, notch and formant with slopes from 6 to 96 dB per octave. Drag the dot: sideways moves the cutoff, up adds resonance.", 10, kFxPs_mfilt, 7, false},
 };
 namespace fxp {
 namespace eq { enum { p_hp = 0, p_lf = 1, p_lg = 2, p_m1f = 3, p_m1g = 4, p_m1q = 5, p_m2f = 6, p_m2g = 7, p_m2q = 8, p_hf = 9, p_hg = 10, p_lp = 11 }; }
@@ -1094,6 +1110,7 @@ namespace dbdist { enum { p_x1 = 0, p_lt = 1, p_ld = 2, p_lg = 3, p_ht = 4, p_hd
 namespace dcol { enum { p_f = 0, p_q = 1, p_thr = 2, p_amt = 3, p_t = 4, p_att = 5, p_rel = 6, p_out = 7, p_mix = 8, p_wmid = 9, p_wside = 10 }; }
 namespace charfx { enum { p_type = 0, p_amount = 1, p_tune = 2, p_out = 3, p_mix = 4, p_wmid = 5, p_wside = 6 }; }
 namespace deck { enum { p_mode = 0, p_age = 1, p_drift = 2, p_wow = 3, p_flutter = 4, p_drop = 5, p_noise = 6, p_crackle = 7, p_mix = 8, p_wmid = 9, p_wside = 10 }; }
+namespace mfilt { enum { p_mode = 0, p_slope = 1, p_cut = 2, p_res = 3, p_width = 4, p_vowel = 5, p_drive = 6, p_mix = 7, p_wmid = 8, p_wside = 9 }; }
 namespace split { enum { p_x1 = 0, p_x2 = 1, p_x3 = 2, p_g1 = 3, p_g2 = 4, p_g3 = 5, p_g4 = 6, p_mode = 7, p_mix = 8, p_wmid = 9, p_wside = 10 }; }
 }
 inline const char* const kFxCats[] = {"Drive", "EQ", "Dynamics", "Rhythm", "Filter", "Modulation", "Delay", "Reverb", "Width", "Pitch and texture", "Voice", "Tools"}; constexpr int kNumFxCats = 12;

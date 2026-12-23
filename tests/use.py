@@ -14,7 +14,7 @@ with sync_playwright() as p:
     pg.mouse.dblclick(44+30+o, 106+150+o); pg.wait_for_timeout(80); print('reset', P(7))
     click(110, 223); pg.wait_for_timeout(80); pg.screenshot(path='/tmp/u2.png'); click(130, 223+22+4+22*2+10); print('wave', P(2))
     click(74, 256, button='right'); pg.wait_for_timeout(80); pg.screenshot(path='/tmp/u3.png'); pg.keyboard.press('Escape')
-    click(874, 31); print('undo wave', P(2))
+    click(858, 31); print('undo wave', P(2))
     click(560, 31); click(560, 104+52+15+26*0); pg.wait_for_timeout(100); pg.keyboard.press('Escape')
     click(814, 31); pg.keyboard.press('Backspace'); pg.keyboard.type('Zed'); click(380+90+60, 104+218+18); pg.wait_for_timeout(100); pg.reload(); pg.wait_for_timeout(800); click(560, 31); click(180, 104+52+27.6+12); pg.wait_for_timeout(100); pg.screenshot(path='/tmp/u4.png'); pg.keyboard.press('Escape')
     for t in range(3): pg.evaluate(f'__u.u_prefs({t},1)'); pg.wait_for_timeout(80); pg.screenshot(path=f'/tmp/t{t}.png')

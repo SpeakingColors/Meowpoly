@@ -11,13 +11,15 @@ Free, open source four layer poly synth by Studio 87. VST3, CLAP and standalone 
 ## What it does
 - 4 layers. Each has 4 oscillators (analog waves with a 7 saw supersaw, wavetables, shaper, 4 operator FM, your own waves), noise, ring, sync, a full FM matrix with ratios, 2 filters with 75 models, 4 looping envelopes, 5 LFOs, scales, chords and strum, motion lanes of up to 64 steps, 48 mod slots that reach the inserts, rack, master EQ and band saturator too, 4 processors, 6 motion lanes, 3 effects and 2 free inserts
 - Your own waves: up to 15,000 WAV files in the library, single cycles or wavetables
-- Master section: 8 band EQ with dynamics and saturation per band, spectrum and scope, a 4 band saturator, and a rack with 8 slots and 60 effects (opto, OTT, multiband compressor and limiter, multiband widener, tubes, tape, Lexicat and shimmer reverbs, delays, chorus and more)
+- Master section: 8 band EQ with dynamics and saturation per band, spectrum and scope, a 4 band saturator, and a rack with 8 slots and 61 effects, a filter with slopes up to 96 dB (opto, OTT, multiband compressor and limiter, multiband widener, tubes, tape, Lexicat and shimmer reverbs, delays, chorus and more)
 - 400+ effect presets: for every single effect, and for whole layer and master chains. Save, rename and delete your own
 - MPE: bend, press and slide each note on its own, with automatic detection
 - Every knob, switch, list and motion step can be automated by the DAW, and so can the sound itself (also by MIDI program change)
 - Layer Rotate: every key plays the next layer
 - Physics pad: throw a ball, it moves the sound
-- Arp, 8 macros, 28 shared reverbs, limiter, undo, random sounds
+- Arp, 8 macros, 28 shared reverbs, limiter, undo, search for sounds and controls, random sounds
+- Opens KORG multi/poly sound files (.mpperf) and rebuilds them with its own parts
+- Every effect has a live picture you can drag in
 - 156 factory sounds: hard dance leads, basses, plucks, pads, keys, screeches
 
 [Manual (PDF)](docs/MeowPoly-manual.pdf)

@@ -28,16 +28,24 @@ inline BQ rbj (RT type, double f, double q, double g, double sr)
     }
     return { b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0 };
 }
-// one band: 1 or 2 sections. type 0 peak, 1 low shelf, 2 high shelf, 3 HPF, 4 LPF, 5 notch, 6 formant
-inline int eqCoefs (int type, double f, double q, double g, double sr, BQ* out)
+// one band: up to 8 sections. type 0 peak, 1 low shelf, 2 high shelf, 3 HPF, 4 LPF, 5 notch, 6 formant
+// high and low pass of any order: Butterworth sections, the width knob works on the sharpest one
+inline int eqCut (RT ty, double f, double q, int N, double sr, BQ* out)
+{
+    if (N == 2) { out[0] = rbj (ty, f, q, 0, sr); return 1; } int n = 0;
+    if (N & 1) { const double k = std::tan (PI_ * std::min (f, .45 * sr) / sr), a0 = 1 + k; BQ& b = out[n++]; if (ty == RT::hp) { b.b0 = 1 / a0; b.b1 = -1 / a0; } else b.b0 = b.b1 = k / a0; b.b2 = 0; b.a1 = (k - 1) / a0; b.a2 = 0; }
+    for (int i = N & 1; i < (N + 1) / 2; ++i) { const double c = N & 1 ? std::cos (PI_ * i / N) : std::cos (PI_ * (2 * i + 1) / (2 * N)); double k = 1 / (2 * c); if (i == (N + 1) / 2 - 1) k *= q; out[n++] = rbj (ty, f, k, 0, sr); }
+    return n;
+}
+inline int eqCoefs (int type, double f, double q, double g, double sr, BQ* out, int poles = 2)
 {
     q = std::max (0.2, q);
     switch (type)
     {
         case 1: out[0] = rbj (RT::ls, f, 1, g, sr); return 1;
         case 2: out[0] = rbj (RT::hs, f, 1, g, sr); return 1;
-        case 3: out[0] = rbj (RT::hp, f, q, 0, sr); return 1;
-        case 4: out[0] = rbj (RT::lp, f, q, 0, sr); return 1;
+        case 3: return eqCut (RT::hp, f, q, poles, sr, out);
+        case 4: return eqCut (RT::lp, f, q, poles, sr, out);
         case 5: out[0] = rbj (RT::nt, f, q, 0, sr); return 1;
         case 6: out[0] = rbj (RT::pk, f, q, g, sr); out[1] = rbj (RT::pk, std::min (f * 2.3, 0.45 * sr), q * 1.4, g * 0.6, sr); return 2;
         default: out[0] = rbj (RT::pk, f, q, g, sr); return 1;
@@ -97,12 +105,12 @@ inline LRP mkP (double f, double sr, bool h) { return { mkLR (f, sr, h), mkLR (f
 inline double lr4 (LRP& p, double x, int c) { return bq (p.f1, bq (p.f2, x, c, 1), c, 0); }
 }
 // one band as the window and the engine both see it: x points at the ten values of a band
-inline int eqBand (const float* x, double sr, double gain, fxd::BQ* out) { return fxd::eqCoefs (rnd (x[Q_TY]), std::min ((double) nhz (x[Q_F]), .45 * sr), x[Q_Q], gain, sr, out); }
+inline int eqBand (const float* x, double sr, double gain, fxd::BQ* out) { return fxd::eqCoefs (rnd (x[Q_TY]), std::min ((double) nhz (x[Q_F]), .45 * sr), x[Q_Q], gain, sr, out, whisker::kSlopePoles[icl (rnd (x[Q_SL]), 0, whisker::kNumSlopes - 1)]); }
 inline bool eqDynOk (const float* x) { const int t = rnd (x[Q_TY]); return x[Q_DY] > .5f && (t <= 2 || t == 6); }
 
 struct MasterEq
 {
-    struct Band { double z[2][2][2] {}, dz[2][2] {}, sz[2][2] {}, xp[2] {}, dc[2] {}, pi[2] {}, po[2] {}, mg[2] { 1, 1 }, env = 0, kd = 0; fxd::BQ sec[2], det, bps, cur[3], stp[3]; int n = 0, cn = -1; float last[5] { -1, -1, -1, -1, -999 }; double fade = 0; } b[EQN]; double sr = 48000;
+    struct Band { double z[8][2][2] {}, dz[2][2] {}, sz[2][2] {}, xp[2] {}, dc[2] {}, pi[2] {}, po[2] {}, mg[2] { 1, 1 }, env = 0, kd = 0; fxd::BQ sec[8], det, bps, cur[9], stp[9]; int n = 0, cn = -1; float last[5] { -1, -1, -1, -1, -1 }; double fade = 0; } b[EQN]; double sr = 48000;
     void init (double s) { sr = s; for (auto& q : b) q = Band(); }
     void run (float* L, float* R, int n, const float* G, float* dyn)
     {
@@ -111,13 +119,14 @@ struct MasterEq
         {
             const float* x = G + G_EQ + k * QN_; Band& q = b[k]; const int ty = rnd (x[Q_TY]); const bool on = x[Q_ON] > .5f && G[G_EQON] > .5f, dy = eqDynOk (x); const double g = dy ? x[Q_G] + (x[Q_DG] - x[Q_G]) * q.kd : x[Q_G]; const int st = rnd (x[Q_SA]); const bool sat = st > 0 && x[Q_AM] > .001f && ty != 3 && ty != 4; const bool need = (ty >= 3 && ty <= 5) || std::fabs (g) > .01 || dy || sat;
             if ((! on || ! need) && q.fade <= 0) { dyn[k] = 0; q.kd = 0; if (q.last[0] >= 0) { const float ls = -1; q = Band(); q.last[0] = ls; } continue; }
-            if (q.last[0] != x[Q_TY] || q.last[1] != x[Q_F] || q.last[2] != x[Q_Q] || q.last[3] != (float) g) { q.last[0] = x[Q_TY]; q.last[1] = x[Q_F]; q.last[2] = x[Q_Q]; q.last[3] = (float) g; q.n = eqBand (x, sr, g, q.sec); const double f = std::min ((double) nhz (x[Q_F]), .45 * sr); q.det = rbj (RT::bp, f, std::max (.7f, x[Q_Q]), 0, sr); q.bps = rbj (RT::bp, f, ty == 1 || ty == 2 ? .5 : std::min (8.f, std::max (.5f, x[Q_Q])), 0, sr); }
-            const double d = 1 + 8 * x[Q_AM], am = x[Q_AM], tg = on && need ? 1 : 0;
+            const bool turn = q.fade > 0 && q.last[0] >= 0 && (q.last[0] != x[Q_TY] || q.last[4] != x[Q_SL]);   // another shape: fade the old one out first
+            if (turn) {} else if (q.last[0] != x[Q_TY] || q.last[1] != x[Q_F] || q.last[2] != x[Q_Q] || q.last[3] != (float) g || q.last[4] != x[Q_SL]) { q.last[4] = x[Q_SL]; q.last[0] = x[Q_TY]; q.last[1] = x[Q_F]; q.last[2] = x[Q_Q]; q.last[3] = (float) g; q.n = eqBand (x, sr, g, q.sec); const double f = std::min ((double) nhz (x[Q_F]), .45 * sr); q.det = rbj (RT::bp, f, std::max (.7f, x[Q_Q]), 0, sr); q.bps = rbj (RT::bp, f, ty == 1 || ty == 2 ? .5 : std::min (8.f, std::max (.5f, x[Q_Q])), 0, sr); }
+            const double d = 1 + 8 * x[Q_AM], am = x[Q_AM], tg = on && need && ! turn ? 1 : 0;
             // the filters glide to their new shape sample by sample, so a moving band does not tick
-            const fxd::BQ to[3] = { q.sec[0], q.sec[1], q.bps }; bool mv = false; if (q.cn != q.n || q.fade <= 0) { for (int j = 0; j < 3; ++j) q.cur[j] = to[j]; q.cn = q.n; } else for (int j = 0; j < 3; ++j) { auto& a = q.cur[j]; const auto& b_ = to[j]; auto& s = q.stp[j]; s = { (b_.b0 - a.b0) / n, (b_.b1 - a.b1) / n, (b_.b2 - a.b2) / n, (b_.a1 - a.a1) / n, (b_.a2 - a.a2) / n }; mv |= s.b0 != 0 || s.a1 != 0 || s.a2 != 0; }
+            fxd::BQ to[9]; const int nt = q.n + 1; for (int j = 0; j < q.n; ++j) to[j] = q.sec[j]; to[q.n] = q.bps; const int bi = q.n; bool mv = false; if (q.cn != q.n || q.fade <= 0) { for (int j = 0; j < nt; ++j) q.cur[j] = to[j]; q.cn = q.n; } else for (int j = 0; j < nt; ++j) { auto& a = q.cur[j]; const auto& b_ = to[j]; auto& s = q.stp[j]; s = { (b_.b0 - a.b0) / n, (b_.b1 - a.b1) / n, (b_.b2 - a.b2) / n, (b_.a1 - a.a1) / n, (b_.a2 - a.a2) / n }; mv |= s.b0 != 0 || s.a1 != 0 || s.a2 != 0; }
             for (int i = 0; i < n; ++i)
             {
-                if (mv) for (int j = 0; j < 3; ++j) { auto& a = q.cur[j]; const auto& s = q.stp[j]; a.b0 += s.b0; a.b1 += s.b1; a.b2 += s.b2; a.a1 += s.a1; a.a2 += s.a2; }
+                if (mv) for (int j = 0; j < nt; ++j) { auto& a = q.cur[j]; const auto& s = q.stp[j]; a.b0 += s.b0; a.b1 += s.b1; a.b2 += s.b2; a.a1 += s.a1; a.a2 += s.a2; }
                 double v[2] = { L[i], R[i] }; const double in[2] = { v[0], v[1] }; q.fade += q.fade < tg ? fs : q.fade > tg ? -fs : 0; q.fade = q.fade < 0 ? 0 : q.fade > 1 ? 1 : q.fade;
                 if (dy) { const double e = std::max (std::fabs (bqz (q.det, v[0], q.dz[0])), std::fabs (bqz (q.det, v[1], q.dz[1]))); q.env += (e - q.env) * (e > q.env ? aA : aR); }
                 for (int c = 0; c < 2; ++c)
@@ -125,14 +134,14 @@ struct MasterEq
                     for (int s = 0; s < q.n; ++s) v[c] = bqz (q.cur[s], v[c], q.z[s][c]);
                     if (sat)
                     {
-                        const double bp = bqz (q.cur[2], v[c], q.sz[c]), u = bp * d, xp = q.xp[c], dx = u - xp; q.xp[c] = u; const double y = std::fabs (dx) > 1e-5 ? (satA (st, u) - satA (st, xp)) / dx : satF (st, .5 * (u + xp)), ys = y / d;
+                        const double bp = bqz (q.cur[bi], v[c], q.sz[c]), u = bp * d, xp = q.xp[c], dx = u - xp; q.xp[c] = u; const double y = std::fabs (dx) > 1e-5 ? (satA (st, u) - satA (st, xp)) / dx : satF (st, .5 * (u + xp)), ys = y / d;
                         q.pi[c] += pk * (bp * bp - q.pi[c]); q.po[c] += pk * (ys * ys - q.po[c]); const double gt = q.po[c] > 1e-12 ? std::min (4.0, std::max (.5, std::sqrt (q.pi[c] / q.po[c]))) : 1; q.mg[c] += gk * (gt - q.mg[c]); double e = am * (q.mg[c] * ys - bp); q.dc[c] += dcK * (e - q.dc[c]); v[c] += e - q.dc[c];
                     }
                     v[c] = in[c] + (v[c] - in[c]) * q.fade;
                 }
                 L[i] = (float) v[0]; R[i] = (float) v[1];
             }
-            if (mv) for (int j = 0; j < 3; ++j) q.cur[j] = to[j];
+            if (mv) for (int j = 0; j < nt; ++j) q.cur[j] = to[j];
             q.kd = dy ? sstep ((20 * std::log10 (q.env + 1e-9) - x[Q_TH]) / 6 + .5) : 0; dyn[k] = (float) q.kd;
             if (! (q.z[0][0][0] > -1e6 && q.z[0][0][0] < 1e6)) { q = Band(); }
         }
