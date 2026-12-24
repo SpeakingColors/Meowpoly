@@ -1,4 +1,4 @@
-MeowPoly, test build 0.8.0. Four layer poly synth, VST3, CLAP, Audio Unit and standalone, 156 sounds, 86 filter models, FM matrix, your own waves, 8 band dynamic EQ and a rack with 61 effects.
+MeowPoly 0.8.0. Four layer poly synth, VST3, CLAP, Audio Unit and standalone, 156 sounds, 86 filter models, FM matrix, your own waves, 8 band dynamic EQ and a rack with 61 effects.
 
 New in 0.8.0
 - Text size in SETTINGS: normal, large or huge. Large is the new normal, and the knobs under the effect pictures have bigger labels in every size
@@ -61,4 +61,4 @@ New in 0.3.0
 
 One zip: Windows installer, Linux packages, PDF manual and `INSTALL.txt`. Everything works offline.
 
-The installers are not signed, so Windows and macOS show a warning about an unknown developer. `INSTALL.txt` says what to click. Tested by machine, not yet in real DAWs on every system.
+The installers are not signed, so Windows and macOS show a warning about an unknown developer. `INSTALL.txt` says what to click. Used in Ableton Live on Windows; not every DAW has been tried yet.

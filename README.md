@@ -31,7 +31,7 @@ Free, open source four layer poly synth by Studio 87. VST3, CLAP and standalone 
 `cmake -S . -B build && cmake --build build`. Page (needs Emscripten): `tools/build_wasm.sh && python3 tools/build_web.py`. Checks: `tests/`. On Windows add `-T ClangCL`.
 
 ## Status
-Test build. Checked by machine (aliasing, levels, save and reload, every effect), not yet by ear or in every DAW.
+Used in Ableton Live on Windows, and checked by machine on every build (aliasing, levels, save and reload, every effect). Not every DAW has been tried yet, and the macOS version has not been tried on a real Mac.
 
 ## Licence
 Code: AGPL-3.0-or-later. Fonts: OFL. CLAP support: [clap-juce-extensions](https://github.com/free-audio/clap-juce-extensions), MIT. The cat head logo is Studio 87 artwork and is not part of the code licence, see [LOGO.txt](LOGO.txt). An original instrument, not affiliated with any synth maker.
