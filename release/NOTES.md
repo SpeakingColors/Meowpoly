@@ -1,4 +1,6 @@
-MeowPoly 0.8.0. Four layer poly synth, VST3, CLAP, Audio Unit and standalone, 156 sounds, 86 filter models, FM matrix, your own waves, 8 band dynamic EQ and a rack with 61 effects.
+MeowPoly 0.8.1. Four layer poly synth, VST3, CLAP, Audio Unit and standalone, 156 sounds, 86 filter models, FM matrix, your own waves, 8 band dynamic EQ and a rack with 61 effects.
+
+**New in 0.8.1:** on Linux there is now one file to double click, `linux/MeowPoly-Setup`. It installs the plugin, the app and the manual, also for DAWs from Flathub, without a password. No sound changes.
 
 New in 0.8.0
 - Text size in SETTINGS: normal, large or huge. Large is the new normal, and the knobs under the effect pictures have bigger labels in every size

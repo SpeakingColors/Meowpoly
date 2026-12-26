@@ -16,17 +16,15 @@ macOS
   Remove: open "Uninstall MeowPoly" in the Applications folder. It asks if you also want your saved presets deleted
   (default is Keep).
 
-Linux, DAW installed as a Flatpak (for example Bitwig, Reaper or Ardour from Flathub)
-  1. Your DAW should use the org.freedesktop.Platform 25.08 runtime (check with: flatpak info <DAW id>, Runtime line).
-  2. Install the file from the linux folder:
-       flatpak install --user linux/MeowPoly-flatpak-25.08.flatpak
-  3. Restart the DAW and rescan plugins.
-  Remove: flatpak uninstall --user org.freedesktop.LinuxAudio.Plugins.MeowPoly   (removes the plugin completely)
-
-Linux, DAW installed natively
-  Open linux/MeowPoly-linux.tar.gz. Put the MeowPoly.vst3 folder into ~/.vst3 and the MeowPoly.clap file into ~/.clap
-  (create the folders if needed), then rescan plugins. The file named just MeowPoly is the standalone app: run it from anywhere.
-  Remove: delete those three.
+Linux
+  Extract this zip, open the linux folder and double click MeowPoly-Setup, then click Install.
+  It puts the VST3 where your DAW looks for it (also for a DAW installed as a Flatpak, like Bitwig on Bazzite),
+  adds the app to your application menu and needs no password and no internet.
+  If your file manager asks whether to run it, say yes (KDE: "Execute" or "Continue").
+  Update: double click the newer MeowPoly-Setup. Or use Studio 87 Gear Updater, which does it for you.
+  Remove: open MeowPoly-Setup again and click Remove, or right click MeowPoly in the application menu > Remove MeowPoly.
+  The two other files in the linux folder are for Studio 87 Gear Updater and for people who prefer to install by hand:
+  MeowPoly-linux.tar.gz (VST3 goes in ~/.vst3, CLAP in ~/.clap) and MeowPoly-flatpak-25.08.flatpak (flatpak install --user FILE).
 
 VST3 or CLAP? They are the same instrument with the same window. Use one of them, not both. Bitwig, Reaper and FL Studio load CLAP,
   nearly every DAW loads VST3, Logic and GarageBand need the Audio Unit.
