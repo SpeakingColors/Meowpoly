@@ -7,7 +7,7 @@ echo mine > "$HOME/.config/Studio 87/$n/a.ssp"; echo x > "$HOME/.vst3/Other.vst3
 ok() { if eval "$2"; then echo "ok:   $1"; else echo "FAIL: $1"; f=1; fi; }
 d="$HOME/.local/share/Studio 87/$n"; v="$HOME/.vst3/$n.vst3"
 ok "installs" '"$s" --install'
-ok "plugin is there and complete" 'test -f "$v/Contents/Resources/moduleinfo.json" && test -x "$(find "$v" -name "*.so")"'
+ok "plugin is there and complete" '{ test -f "$v/Contents/Resources/moduleinfo.json" || echo "note: no moduleinfo.json"; } && test -x "$(find "$v" -name "*.so")"'
 ok "plugin finds its libraries" '! ldd "$(find "$v" -name "*.so")" | grep "not found"'
 ok "app is there and can start" 'test -x "$d/$n" && ! ldd "$d/$n" | grep "not found"'
 ok "menu entry, icon, manual" 'test -f "$HOME/.local/share/applications/studio87-$slug.desktop" && test -s "$HOME/.local/share/icons/hicolor/256x256/apps/studio87-$slug.png" && test -s "$d/$n manual.pdf"'

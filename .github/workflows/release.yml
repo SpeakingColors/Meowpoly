@@ -129,7 +129,7 @@ jobs:
           mkdir -p out one; cp -r "$v" one/; cp "$(find build -name "*.clap" -path "*Release*" | head -1)" one/; cp "$(find build -type f -path "*Standalone/$PRODUCT" | head -1)" "one/$PRODUCT"; ls -la one
           tar -C one -czf "out/$NAME-linux.tar.gz" .
           mkdir -p app && cp "$(find build -path '*Standalone*' -type f -name "$PRODUCT" | head -1)" app/app
-          cmake -S packaging/linux-setup -B build-setup -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_JUCE="$PWD/build/_deps/juce-src"
+          cmake -S packaging/linux-setup -B build-setup -DCMAKE_BUILD_TYPE=Release      # fetches its own JUCE: the plugin uses an older one
           cmake --build build-setup --parallel 4
           cp build-setup/S87Setup_artefacts/Release/S87Setup app/stub
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
